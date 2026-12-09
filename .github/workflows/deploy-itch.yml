@@ -44,7 +44,7 @@ jobs:
           ls -lh dist/ninja-fruit-itch-html5.zip
 
       - name: Upload itch.io HTML5 Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ninja-fruit-itch-html5
           path: dist/ninja-fruit-itch-html5.zip
