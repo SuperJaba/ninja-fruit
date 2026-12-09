@@ -67,6 +67,75 @@
         return pool.map((ch) => ({ ...ch, target }));
     }
 
+    const VOICE_MODES = ['off', 'pl', 'en', 'both'];
+
+    function getFruitSpeechPayload(fruitType, voiceMode = 'off') {
+        if (!fruitType || !VOICE_MODES.includes(voiceMode) || voiceMode === 'off') {
+            return null;
+        }
+        if (voiceMode === 'pl') {
+            return {
+                text: fruitType.name,
+                lang: 'pl-PL',
+                parts: [{ text: fruitType.name, lang: 'pl-PL' }],
+                subtitle: `${fruitType.emoji} ${fruitType.name}`
+            };
+        }
+        if (voiceMode === 'en') {
+            return {
+                text: fruitType.enName,
+                lang: 'en-US',
+                parts: [{ text: fruitType.enName, lang: 'en-US' }],
+                subtitle: `${fruitType.emoji} ${fruitType.enName}`
+            };
+        }
+        return {
+            text: `${fruitType.name} — ${fruitType.enName}`,
+            lang: 'pl-PL',
+            parts: [
+                { text: fruitType.name, lang: 'pl-PL' },
+                { text: fruitType.enName, lang: 'en-US' }
+            ],
+            subtitle: `${fruitType.emoji} ${fruitType.name} • ${fruitType.enName}`
+        };
+    }
+
+    function pickBestSpeechVoice(voices, targetLang) {
+        if (!Array.isArray(voices) || voices.length === 0 || !targetLang) return null;
+        const normalizedTarget = String(targetLang).toLowerCase();
+        const baseLang = normalizedTarget.split('-')[0];
+
+        const scoreVoice = (voice) => {
+            if (!voice || !voice.lang) return -1;
+            const vLang = String(voice.lang).toLowerCase();
+            let score = 0;
+            if (vLang === normalizedTarget) {
+                score += 100;
+            } else if (vLang.startsWith(`${baseLang}-`) || vLang === baseLang) {
+                score += 60;
+            } else {
+                return -1;
+            }
+            if (voice.localService) score += 15;
+            if (/natural|google|microsoft|paulina|zosia|samantha|daniel|karen/i.test(String(voice.name || ''))) {
+                score += 10;
+            }
+            if (voice.default) score += 3;
+            return score;
+        };
+
+        let best = null;
+        let bestScore = -1;
+        for (const voice of voices) {
+            const s = scoreVoice(voice);
+            if (s > bestScore) {
+                bestScore = s;
+                best = voice;
+            }
+        }
+        return best;
+    }
+
     function createParentGateChallenge(rng = Math.random) {
         const useMultiply = rng() >= 0.5;
         const a = 3 + Math.floor(rng() * 7);
@@ -181,7 +250,10 @@
         BLADE_STYLES,
         RECIPES,
         EDU_CHALLENGES,
+        VOICE_MODES,
         getEduChallenges,
+        getFruitSpeechPayload,
+        pickBestSpeechVoice,
         createParentGateChallenge,
         verifyParentGateAnswer,
         buildChallengeUrl,

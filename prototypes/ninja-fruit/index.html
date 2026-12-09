@@ -203,12 +203,31 @@
             font-size: clamp(11px, 2vw, 13px);
             font-weight: 700;
             color: #2d3436;
+            font-family: inherit;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .legend-item:active,
+        .legend-item.speaking {
+            transform: scale(1.06);
+            border-color: #00b894;
+            background: #e8fff8;
+            box-shadow: 0 3px 10px rgba(0, 184, 148, 0.25);
         }
 
         .legend-item span {
             display: block;
             font-size: 21px;
             margin-bottom: 2px;
+        }
+
+        .legend-item small {
+            display: block;
+            font-size: 10px;
+            font-weight: 800;
+            color: #0984e3;
+            margin-top: 1px;
         }
 
         .bomb-warning {
@@ -588,6 +607,31 @@
             color: #e17055;
         }
 
+        .voice-subtitle-pill {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(45, 52, 54, 0.9);
+            color: #fff;
+            border: 3px solid #00cec9;
+            border-radius: 999px;
+            padding: 8px 20px;
+            font-size: clamp(16px, 3vw, 22px);
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+            z-index: 45;
+            pointer-events: none;
+            white-space: nowrap;
+            animation: voicePopIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes voicePopIn {
+            from { opacity: 0; transform: translate(-50%, 14px) scale(0.88); }
+            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+
         .hidden {
             display: none !important;
         }
@@ -613,6 +657,7 @@
             <button id="backToMenuBtn" class="icon-btn hidden" title="Wróć do ekranu głównego" aria-label="Wróć do ekranu głównego">⬅️</button>
             <button id="fullscreenBtn" class="icon-btn" title="Pełny ekran" aria-label="Przełącz pełny ekran">⛶</button>
             <button id="hudSettingsBtn" class="icon-btn" title="Ustawienia" aria-label="Otwórz ustawienia">⚙️</button>
+            <button id="voiceBtn" class="icon-btn" title="Lektor owoców (PL / EN)" aria-label="Przełącz lektora nazw owoców">🔇</button>
             <button id="muteBtn" class="icon-btn" title="Dźwięk" aria-label="Przełącz dźwięk">🔊</button>
         </div>
     </div>
@@ -623,6 +668,8 @@
         <div id="eduGoalFruits" class="edu-goal-fruits">🍎 🍓 🍒</div>
         <div id="eduGoalSub" class="edu-goal-sub">Zetnij 4 owoce za +150 pkt!</div>
     </div>
+
+    <div id="voiceSubtitlePill" class="voice-subtitle-pill hidden">🗣️ 🍎 Apple</div>
 
     <div id="startScreen" class="overlay">
         <div class="card">
@@ -681,19 +728,20 @@
             </div>
 
             <div id="tab-fruits" class="tab-panel hidden">
+                <div style="font-size: 13px; font-weight: 800; color: #0984e3; margin-bottom: 8px;">🗣️ Dotknij owoc, żeby usłyszeć nazwę (PL / EN)</div>
                 <div class="fruit-legend" style="margin-bottom: 10px;">
-                    <div class="legend-item"><span>🍎</span>Jabłko +100</div>
-                    <div class="legend-item"><span>🍌</span>Banan +80</div>
-                    <div class="legend-item"><span>🍓</span>Truskawka +120</div>
-                    <div class="legend-item"><span>🍇</span>Winogrona +60</div>
-                    <div class="legend-item"><span>🍊</span>Pomarańcza +90</div>
-                    <div class="legend-item"><span>🍉</span>Arbuz +150</div>
-                    <div class="legend-item"><span>🍒</span>Wiśnie +110</div>
-                    <div class="legend-item"><span>🍍</span>Ananas +140</div>
-                    <div class="legend-item"><span>🍑</span>Brzoskwinia +85</div>
-                    <div class="legend-item"><span>🍐</span>Gruszka +70</div>
-                    <div class="legend-item"><span>🥝</span>Kiwi +95</div>
-                    <div class="legend-item"><span>🥭</span>Mango +130</div>
+                    <button type="button" class="legend-item" data-fruit-id="apple"><span>🍎</span>Jabłko<small>Apple • +100</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="banana"><span>🍌</span>Banan<small>Banana • +80</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="strawberry"><span>🍓</span>Truskawka<small>Strawberry • +120</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="grape"><span>🍇</span>Winogrona<small>Grapes • +60</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="orange"><span>🍊</span>Pomarańcza<small>Orange • +90</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="watermelon"><span>🍉</span>Arbuz<small>Watermelon • +150</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="cherry"><span>🍒</span>Wiśnie<small>Cherry • +110</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="pineapple"><span>🍍</span>Ananas<small>Pineapple • +140</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="peach"><span>🍑</span>Brzoskwinia<small>Peach • +85</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="pear"><span>🍐</span>Gruszka<small>Pear • +70</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="kiwi"><span>🥝</span>Kiwi<small>Kiwi • +95</small></button>
+                    <button type="button" class="legend-item" data-fruit-id="mango"><span>🥭</span>Mango<small>Mango • +130</small></button>
                 </div>
                 <div class="bomb-warning" style="margin-bottom: 0;">
                     🛡️ Seria 20 = Tarcza &nbsp;•&nbsp; ⏱️ Combo x4 = Slow-Mo &nbsp;•&nbsp; 👑 Co 5 poziomów = Mega-Owoc!
@@ -742,6 +790,16 @@
                 <div class="settings-row">
                     <span class="settings-label">🎵 Muzyka adaptacyjna</span>
                     <button id="settingsMusicBtn" class="diff-btn active">Włączona</button>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">🗣️ Lektor nazw owoców</span>
+                    <div class="diff-group">
+                        <button class="diff-btn active" data-edu-voice="off">🔇 Wył.</button>
+                        <button class="diff-btn" data-edu-voice="pl">🇵🇱 PL</button>
+                        <button class="diff-btn" data-edu-voice="en">🇬🇧 EN</button>
+                        <button class="diff-btn" data-edu-voice="both">🌍 PL+EN</button>
+                    </div>
                 </div>
 
                 <div class="settings-row">
@@ -828,6 +886,7 @@
                         <button class="diff-btn active" data-edu-voice="off">🔇 Wył.</button>
                         <button class="diff-btn" data-edu-voice="pl">🇵🇱 PL</button>
                         <button class="diff-btn" data-edu-voice="en">🇬🇧 EN</button>
+                        <button class="diff-btn" data-edu-voice="both">🌍 PL+EN</button>
                     </div>
                 </div>
             </div>
@@ -862,7 +921,10 @@
             BLADE_STYLES,
             RECIPES,
             EDU_CHALLENGES,
+            VOICE_MODES,
             getEduChallenges,
+            getFruitSpeechPayload,
+            pickBestSpeechVoice,
             createParentGateChallenge,
             verifyParentGateAnswer,
             buildChallengeUrl,
@@ -898,6 +960,8 @@
         const eduGoalNameEl = document.getElementById('eduGoalName');
         const eduGoalFruitsEl = document.getElementById('eduGoalFruits');
         const eduGoalSubEl = document.getElementById('eduGoalSub');
+        const voiceSubtitlePillEl = document.getElementById('voiceSubtitlePill');
+        const voiceBtn = document.getElementById('voiceBtn');
         const shieldBadgeEl = document.getElementById('shieldBadge');
         const settingsMusicBtn = document.getElementById('settingsMusicBtn');
         const settingsHapticsBtn = document.getElementById('settingsHapticsBtn');
@@ -949,7 +1013,7 @@
         let playersMode = ['solo', 'versus', 'coop'].includes(savedSettings.playersMode) ? savedSettings.playersMode : 'solo';
         let eduCategory = ['all', 'colors', 'math', 'english'].includes(savedSettings.eduCategory) ? savedSettings.eduCategory : 'all';
         let eduTarget = [3, 4, 6, 8].includes(Number(savedSettings.eduTarget)) ? Number(savedSettings.eduTarget) : 4;
-        let eduVoice = ['off', 'pl', 'en'].includes(savedSettings.eduVoice) ? savedSettings.eduVoice : 'off';
+        let eduVoice = VOICE_MODES.includes(savedSettings.eduVoice) ? savedSettings.eduVoice : 'off';
         let confirmResetPending = false;
 
         // #2 Lokalne profile avatarów
@@ -1322,8 +1386,22 @@
             });
         }
 
+        const VOICE_MODE_ICONS = { off: '🔇', pl: '🇵🇱', en: '🇬🇧', both: '🌍' };
+        const VOICE_MODE_TITLES = {
+            off: 'Lektor owoców: Wyłączony (kliknij, aby włączyć)',
+            pl: 'Lektor owoców: Polski 🇵🇱',
+            en: 'Lektor owoców: Angielski 🇬🇧',
+            both: 'Lektor owoców: Polski + Angielski 🌍'
+        };
+
         function syncSettingsUI() {
             muteBtn.textContent = isMuted ? '🔇' : '🔊';
+            voiceBtn.textContent = VOICE_MODE_ICONS[eduVoice] || '🔇';
+            voiceBtn.title = VOICE_MODE_TITLES[eduVoice] || VOICE_MODE_TITLES.off;
+            voiceBtn.setAttribute('aria-label', voiceBtn.title);
+            document.querySelectorAll('[data-edu-voice]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.eduVoice === eduVoice);
+            });
             settingsSoundBtn.textContent = isMuted ? 'Wyłączony' : 'Włączony';
             settingsSoundBtn.classList.toggle('active', !isMuted);
             settingsMusicBtn.textContent = musicEnabled ? 'Włączona' : 'Wyłączona';
@@ -1367,6 +1445,7 @@
             if (masterGain && audioCtx) {
                 masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.85, audioCtx.currentTime, 0.015);
             }
+            if (isMuted) stopEduSpeech();
             saveSettings();
             syncSettingsUI();
             if (!isMuted) playUiClick();
@@ -1398,18 +1477,183 @@
             return getEduChallenges(eduCategory, eduTarget);
         }
 
-        function speakEduFruit(fruitType) {
+        let cachedSpeechVoices = [];
+        let lastSpokenFruitId = null;
+        let lastSpokenAt = 0;
+        let pendingVoicePayload = null;
+        let voiceSubtitleTimeout = null;
+        let voiceSpeechToken = 0;
+
+        function refreshSpeechVoices() {
+            if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+            try {
+                cachedSpeechVoices = window.speechSynthesis.getVoices() || [];
+            } catch (err) {
+                cachedSpeechVoices = [];
+            }
+        }
+
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            refreshSpeechVoices();
+            if (typeof window.speechSynthesis.addEventListener === 'function') {
+                window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
+            } else {
+                window.speechSynthesis.onvoiceschanged = refreshSpeechVoices;
+            }
+        }
+
+        function showVoiceSubtitle(text, borderColor = '#00cec9') {
+            if (!voiceSubtitlePillEl || !text) return;
+            voiceSubtitlePillEl.textContent = `🗣️ ${text}`;
+            voiceSubtitlePillEl.style.borderColor = borderColor;
+            voiceSubtitlePillEl.classList.remove('hidden');
+            // Restart pop animation cleanly
+            voiceSubtitlePillEl.style.animation = 'none';
+            void voiceSubtitlePillEl.offsetWidth;
+            voiceSubtitlePillEl.style.animation = '';
+            if (voiceSubtitleTimeout) clearTimeout(voiceSubtitleTimeout);
+            voiceSubtitleTimeout = setTimeout(() => {
+                voiceSubtitlePillEl.classList.add('hidden');
+                voiceSubtitleTimeout = null;
+            }, 1600);
+        }
+
+        function playVoiceFallbackChime(fruitIndex = 0) {
+            if (isMuted || !audioCtx || !masterGain) return;
+            try {
+                const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+                const freq = notes[Math.abs(fruitIndex) % notes.length];
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(masterGain);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            } catch (err) {}
+        }
+
+        function speakUtteranceParts(parts, token, onDone) {
+            if (!Array.isArray(parts) || parts.length === 0) {
+                if (onDone) onDone();
+                return;
+            }
+            const [first, ...rest] = parts;
+            const utter = new SpeechSynthesisUtterance(first.text);
+            utter.lang = first.lang;
+            utter.rate = first.lang.startsWith('en') ? 0.92 : 0.98;
+            utter.pitch = 1.05;
+            if (!cachedSpeechVoices.length) refreshSpeechVoices();
+            const matchedVoice = pickBestSpeechVoice(cachedSpeechVoices, first.lang);
+            if (matchedVoice) utter.voice = matchedVoice;
+
+            const finish = () => {
+                if (token !== voiceSpeechToken) return;
+                if (rest.length > 0) {
+                    speakUtteranceParts(rest, token, onDone);
+                } else if (onDone) {
+                    onDone();
+                }
+            };
+            utter.onend = finish;
+            utter.onerror = finish;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function speakEduFruit(fruitType, options = {}) {
+            const activeMode = options.previewLang || eduVoice;
+            const payload = getFruitSpeechPayload(fruitType, activeMode);
+            if (!payload) return;
+
+            const now = Date.now();
+            if (!options.force && fruitType.id === lastSpokenFruitId && (now - lastSpokenAt) < 550) {
+                return;
+            }
+
+            showVoiceSubtitle(payload.subtitle, fruitType.color || '#00cec9');
+
+            if (isMuted) return;
+
+            const hasTTS = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+            if (!hasTTS) {
+                const idx = FRUIT_TYPES.findIndex((f) => f.id === fruitType.id);
+                playVoiceFallbackChime(idx >= 0 ? idx : 0);
+                return;
+            }
+
+            try {
+                if (!options.force && window.speechSynthesis.speaking && (now - lastSpokenAt) < 420) {
+                    pendingVoicePayload = { fruitType, payload };
+                    return;
+                }
+                pendingVoicePayload = null;
+                lastSpokenFruitId = fruitType.id;
+                lastSpokenAt = now;
+                voiceSpeechToken += 1;
+                const currentToken = voiceSpeechToken;
+                window.speechSynthesis.cancel();
+                speakUtteranceParts(payload.parts, currentToken, () => {
+                    if (pendingVoicePayload && currentToken === voiceSpeechToken) {
+                        const next = pendingVoicePayload;
+                        pendingVoicePayload = null;
+                        speakEduFruit(next.fruitType, { force: true });
+                    }
+                });
+            } catch (err) {
+                const idx = FRUIT_TYPES.findIndex((f) => f.id === fruitType.id);
+                playVoiceFallbackChime(idx >= 0 ? idx : 0);
+            }
+        }
+
+        function stopEduSpeech({ hideSubtitle = false } = {}) {
+            voiceSpeechToken += 1;
+            pendingVoicePayload = null;
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                } catch (err) {}
+            }
+            if (hideSubtitle && voiceSubtitlePillEl) {
+                if (voiceSubtitleTimeout) {
+                    clearTimeout(voiceSubtitleTimeout);
+                    voiceSubtitleTimeout = null;
+                }
+                voiceSubtitlePillEl.classList.add('hidden');
+            }
+        }
+
+        function speakEduText(text, lang = 'en-US') {
             if (eduVoice === 'off' || isMuted || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
                 return;
             }
             try {
+                voiceSpeechToken += 1;
+                pendingVoicePayload = null;
                 window.speechSynthesis.cancel();
-                const text = eduVoice === 'en' ? fruitType.enName : fruitType.name;
-                const utter = new SpeechSynthesisUtterance(text);
-                utter.lang = eduVoice === 'en' ? 'en-US' : 'pl-PL';
-                utter.rate = 0.95;
-                window.speechSynthesis.speak(utter);
+                speakUtteranceParts([{ text, lang }], voiceSpeechToken);
             } catch (err) {}
+        }
+
+        function cycleVoiceMode() {
+            ensureAudio();
+            const idx = VOICE_MODES.indexOf(eduVoice);
+            eduVoice = VOICE_MODES[(idx + 1) % VOICE_MODES.length];
+            saveSettings();
+            syncSettingsUI();
+            syncParentPanelUI();
+            playUiClick();
+            const sample = FRUIT_TYPES[0];
+            if (eduVoice === 'off') {
+                stopEduSpeech();
+                showVoiceSubtitle('Lektor wyłączony', '#b2bec3');
+            } else {
+                speakEduFruit(sample, { force: true });
+            }
         }
 
         function hideEduGoalCard() {
@@ -1433,6 +1677,20 @@
                 : `Zetnij ${ch.target} owoce za +150 pkt!`;
 
             eduGoalCardEl.classList.remove('hidden');
+            if (eduVoice !== 'off' && ch.fruitId) {
+                const targetFruit = FRUIT_TYPES.find((f) => f.id === ch.fruitId);
+                if (targetFruit) {
+                    const scheduledIdx = eduChallengeIdx;
+                    setTimeout(() => {
+                        if (gameState !== 'PLAYING' || gameMode !== 'edu' || eduChallengeIdx !== scheduledIdx) return;
+                        if (eduVoice === 'pl') {
+                            speakEduText(`Zetnij: ${targetFruit.name}`, 'pl-PL');
+                        } else {
+                            speakEduText(`Cut: ${targetFruit.enName}`, 'en-US');
+                        }
+                    }, 750);
+                }
+            }
             if (eduGoalTimeout) clearTimeout(eduGoalTimeout);
             eduGoalTimeout = setTimeout(() => {
                 eduGoalCardEl.classList.add('hidden');
@@ -1834,6 +2092,7 @@
             slashEffects = [];
 
             gameState = 'START';
+            stopEduSpeech({ hideSubtitle: true });
             eduBadgeEl.classList.add('hidden');
             hideEduGoalCard();
             syncSettingsUI();
@@ -1868,6 +2127,7 @@
         function triggerGameOver() {
             gameState = 'GAME_OVER';
             isPaused = false;
+            stopEduSpeech({ hideSubtitle: true });
             activePointers.clear();
             versusTimerBadgeEl.classList.add('hidden');
 
@@ -2026,6 +2286,9 @@
                         slicedTotalInRound += 1;
                         roundStats.fruits[item.type.id] = (roundStats.fruits[item.type.id] || 0) + 1;
                         recordKitchenFruit(item.type.id, item.x, item.y);
+                        if (playersMode !== 'versus') {
+                            speakEduFruit(item.type);
+                        }
                         playComboSound(5);
                         triggerHaptic([45, 30, 80]);
                         spawnSlicedHalves(item, angle);
@@ -2040,10 +2303,12 @@
                     slicedTotalInRound += 1;
                     roundStats.fruits[item.type.id] = (roundStats.fruits[item.type.id] || 0) + 1;
                     recordKitchenFruit(item.type.id, item.x, item.y);
+                    if (playersMode !== 'versus') {
+                        speakEduFruit(item.type);
+                    }
 
                     // Sprawdzanie zadania w Trybie Edukacji
                     if (gameMode === 'edu' && playersMode !== 'versus') {
-                        speakEduFruit(item.type);
                         const activePool = getActiveEduChallenges();
                         const ch = activePool[eduChallengeIdx % activePool.length];
                         if (ch.match(item.type)) {
@@ -2341,7 +2606,27 @@
                 playUiClick();
                 eduVoice = btn.dataset.eduVoice;
                 saveSettings();
+                syncSettingsUI();
                 syncParentPanelUI();
+                if (eduVoice !== 'off') {
+                    speakEduFruit(FRUIT_TYPES[0], { force: true });
+                }
+            });
+        });
+
+        voiceBtn.addEventListener('click', cycleVoiceMode);
+
+        document.querySelectorAll('#tab-fruits .legend-item[data-fruit-id]').forEach((card) => {
+            card.addEventListener('click', () => {
+                ensureAudio();
+                const fruit = FRUIT_TYPES.find((f) => f.id === card.dataset.fruitId);
+                if (!fruit) return;
+                card.classList.add('speaking');
+                setTimeout(() => card.classList.remove('speaking'), 450);
+                speakEduFruit(fruit, {
+                    force: true,
+                    previewLang: eduVoice === 'off' ? 'both' : eduVoice
+                });
             });
         });
 
