@@ -198,3 +198,43 @@ test('itch.io deploy workflow and relative web asset paths are configured', () =
     assert.ok(!html.includes('src="/assets/'), 'index.html must not use root-relative /assets/ paths');
     assert.ok(!html.includes('href="/manifest.json'), 'index.html must not use root-relative /manifest.json');
 });
+
+test('parent edu panel rules, English names, and math gate work correctly', () => {
+    for (const fruit of NinjaRules.FRUIT_TYPES) {
+        assert.equal(typeof fruit.enName, 'string');
+        assert.ok(fruit.enName.length > 0, `Missing enName for ${fruit.id}`);
+    }
+
+    const english = NinjaRules.getEduChallenges('english', 6);
+    assert.equal(english.length, 12);
+    assert.ok(english.every((ch) => ch.category === 'english' && ch.target === 6));
+    assert.ok(english[0].label.includes('Cut: Apple!'));
+
+    const colors = NinjaRules.getEduChallenges('colors', 3);
+    assert.ok(colors.length >= 3);
+    assert.ok(colors.every((ch) => ch.category === 'colors' && ch.target === 3));
+
+    const math = NinjaRules.getEduChallenges('math', 8);
+    assert.ok(math.length >= 1);
+    assert.ok(math.every((ch) => ch.category === 'math' && ch.target === 8));
+
+    const gateAdd = NinjaRules.createParentGateChallenge(() => 0.1);
+    assert.ok(gateAdd.prompt.startsWith('Ile to '));
+    assert.equal(NinjaRules.verifyParentGateAnswer(gateAdd.answer, String(gateAdd.answer)), true);
+    assert.equal(NinjaRules.verifyParentGateAnswer(gateAdd.answer, '  ' + gateAdd.answer + ' '), true);
+    assert.equal(NinjaRules.verifyParentGateAnswer(gateAdd.answer, String(gateAdd.answer + 1)), false);
+    assert.equal(NinjaRules.verifyParentGateAnswer(gateAdd.answer, 'abc'), false);
+    assert.equal(NinjaRules.verifyParentGateAnswer(gateAdd.answer, ''), false);
+
+    for (const id of [
+        'parentPanelScreen',
+        'openParentPanelBtn',
+        'parentGateBox',
+        'parentConfigBox',
+        'parentGateInput',
+        'parentGateUnlockBtn'
+    ]) {
+        assert.ok(html.includes(`id="${id}"`), `Missing parent panel element #${id}`);
+    }
+    assert.ok(html.includes('function speakEduFruit('));
+});

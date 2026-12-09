@@ -6,18 +6,18 @@
     }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     const FRUIT_TYPES = [
-        { id: 'apple', name: 'Jabłko', color: '#ff4757', innerColor: '#ffeaa7', emoji: '🍎', points: 100 },
-        { id: 'banana', name: 'Banan', color: '#ffd32a', innerColor: '#fff8d6', emoji: '🍌', points: 80 },
-        { id: 'strawberry', name: 'Truskawka', color: '#ff6b81', innerColor: '#ffcccc', emoji: '🍓', points: 120 },
-        { id: 'grape', name: 'Winogrona', color: '#9b59b6', innerColor: '#e8daef', emoji: '🍇', points: 60 },
-        { id: 'orange', name: 'Pomarańcza', color: '#ffa502', innerColor: '#ffd280', emoji: '🍊', points: 90 },
-        { id: 'watermelon', name: 'Arbuz', color: '#2ed573', innerColor: '#ff4757', emoji: '🍉', points: 150 },
-        { id: 'cherry', name: 'Wiśnie', color: '#e84118', innerColor: '#ffcccc', emoji: '🍒', points: 110 },
-        { id: 'pineapple', name: 'Ananas', color: '#fbc531', innerColor: '#fff3b0', emoji: '🍍', points: 140 },
-        { id: 'peach', name: 'Brzoskwinia', color: '#ff7f50', innerColor: '#ffd8be', emoji: '🍑', points: 85 },
-        { id: 'pear', name: 'Gruszka', color: '#a3cb38', innerColor: '#f5f6fa', emoji: '🍐', points: 70 },
-        { id: 'kiwi', name: 'Kiwi', color: '#7bed9f', innerColor: '#d2f8d2', emoji: '🥝', points: 95 },
-        { id: 'mango', name: 'Mango', color: '#ffa801', innerColor: '#ffe082', emoji: '🥭', points: 130 }
+        { id: 'apple', name: 'Jabłko', enName: 'Apple', color: '#ff4757', innerColor: '#ffeaa7', emoji: '🍎', points: 100 },
+        { id: 'banana', name: 'Banan', enName: 'Banana', color: '#ffd32a', innerColor: '#fff8d6', emoji: '🍌', points: 80 },
+        { id: 'strawberry', name: 'Truskawka', enName: 'Strawberry', color: '#ff6b81', innerColor: '#ffcccc', emoji: '🍓', points: 120 },
+        { id: 'grape', name: 'Winogrona', enName: 'Grapes', color: '#9b59b6', innerColor: '#e8daef', emoji: '🍇', points: 60 },
+        { id: 'orange', name: 'Pomarańcza', enName: 'Orange', color: '#ffa502', innerColor: '#ffd280', emoji: '🍊', points: 90 },
+        { id: 'watermelon', name: 'Arbuz', enName: 'Watermelon', color: '#2ed573', innerColor: '#ff4757', emoji: '🍉', points: 150 },
+        { id: 'cherry', name: 'Wiśnie', enName: 'Cherry', color: '#e84118', innerColor: '#ffcccc', emoji: '🍒', points: 110 },
+        { id: 'pineapple', name: 'Ananas', enName: 'Pineapple', color: '#fbc531', innerColor: '#fff3b0', emoji: '🍍', points: 140 },
+        { id: 'peach', name: 'Brzoskwinia', enName: 'Peach', color: '#ff7f50', innerColor: '#ffd8be', emoji: '🍑', points: 85 },
+        { id: 'pear', name: 'Gruszka', enName: 'Pear', color: '#a3cb38', innerColor: '#f5f6fa', emoji: '🍐', points: 70 },
+        { id: 'kiwi', name: 'Kiwi', enName: 'Kiwi', color: '#7bed9f', innerColor: '#d2f8d2', emoji: '🥝', points: 95 },
+        { id: 'mango', name: 'Mango', enName: 'Mango', color: '#ffa801', innerColor: '#ffe082', emoji: '🥭', points: 130 }
     ];
 
     const DIFFICULTY_PRESETS = {
@@ -40,11 +40,48 @@
     ];
 
     const EDU_CHALLENGES = [
-        { label: 'Czerwone (🍎 🍓 🍒)', match: (t) => ['apple', 'strawberry', 'cherry'].includes(t.id), target: 4 },
-        { label: 'Żółte/Pomarańcz. (🍌 🍊 🍍 🥭)', match: (t) => ['banana', 'orange', 'pineapple', 'mango'].includes(t.id), target: 4 },
-        { label: 'Za 100+ pkt! (🍎 🍒 🍓 🥭 🍍 🍉)', match: (t) => t.points >= 100, target: 4 },
-        { label: 'Zielone/Fiolet (🍇 🍉 🍐 🥝)', match: (t) => ['grape', 'watermelon', 'pear', 'kiwi'].includes(t.id), target: 4 }
+        { category: 'colors', label: 'Czerwone (🍎 🍓 🍒)', match: (t) => ['apple', 'strawberry', 'cherry'].includes(t.id), target: 4 },
+        { category: 'colors', label: 'Żółte/Pomarańcz. (🍌 🍊 🍍 🥭)', match: (t) => ['banana', 'orange', 'pineapple', 'mango'].includes(t.id), target: 4 },
+        { category: 'math', label: 'Za 100+ pkt! (🍎 🍒 🍓 🥭 🍍 🍉)', match: (t) => t.points >= 100, target: 4 },
+        { category: 'colors', label: 'Zielone/Fiolet (🍇 🍉 🍐 🥝)', match: (t) => ['grape', 'watermelon', 'pear', 'kiwi'].includes(t.id), target: 4 }
     ];
+
+    const ENGLISH_EDU_CHALLENGES = FRUIT_TYPES.map((f) => ({
+        category: 'english',
+        label: `Cut: ${f.enName}! (${f.emoji})`,
+        fruitId: f.id,
+        match: (t) => t.id === f.id,
+        target: 4
+    }));
+
+    function getEduChallenges(category = 'all', targetOverride = 4) {
+        const target = [3, 4, 6, 8].includes(Number(targetOverride)) ? Number(targetOverride) : 4;
+        let pool;
+        if (category === 'english') {
+            pool = ENGLISH_EDU_CHALLENGES;
+        } else if (category === 'colors' || category === 'math') {
+            pool = EDU_CHALLENGES.filter((ch) => ch.category === category);
+        } else {
+            pool = [...EDU_CHALLENGES, ...ENGLISH_EDU_CHALLENGES.slice(0, 4)];
+        }
+        return pool.map((ch) => ({ ...ch, target }));
+    }
+
+    function createParentGateChallenge(rng = Math.random) {
+        const useMultiply = rng() >= 0.5;
+        const a = 3 + Math.floor(rng() * 7);
+        const b = 3 + Math.floor(rng() * 7);
+        if (useMultiply) {
+            return { prompt: `Ile to ${a} × ${b}?`, answer: a * b };
+        }
+        return { prompt: `Ile to ${a + 4} + ${b + 2}?`, answer: a + 4 + b + 2 };
+    }
+
+    function verifyParentGateAnswer(expectedAnswer, rawInput) {
+        const trimmed = String(rawInput ?? '').trim();
+        if (!/^\d+$/.test(trimmed)) return false;
+        return Number(trimmed) === expectedAnswer;
+    }
 
     function calculateLevel(score) {
         return 1 + Math.floor(Math.max(0, score) / 1000);
@@ -110,6 +147,9 @@
         BLADE_STYLES,
         RECIPES,
         EDU_CHALLENGES,
+        getEduChallenges,
+        createParentGateChallenge,
+        verifyParentGateAnswer,
         calculateLevel,
         calculateMaxBatch,
         calculateWaveInterval,

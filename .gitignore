@@ -9,6 +9,8 @@
 Thumbs.db
 Desktop.ini
 
+.fresh
+
 # === Claude Code Local ===
 .claude/settings.local.json
 CLAUDE.local.md
