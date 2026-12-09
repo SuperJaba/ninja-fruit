@@ -51,6 +51,15 @@ Assets/_Project/
 - **Unity port**: agent `game-developer` (Unity, Unreal, web tech).
 - **Gameplay logic**: testy jednostkowe dla logiki, retained screenshots dla UI.
 
+## Automatyzacja
+
+Project uses Claude Code automation:
+
+- **MCP Servers**: `github` (PR management), `memory` (cross-session context)
+- **Skills**: `/code-reviewer` (code quality checks), `/project-conventions` (standards verification)
+- **Subagents**: `/code-reviewer` (parallel review), `/test-writer` (test generation), `/memory-save` (persisting insights)
+- **Pre-commit hooks**: prettier, eslint, commitlint, trailing-whitespace, end-of-file-fixer
+
 ## Bez reklam
 
 Gra nie zawiera żadnych reklam ani zewnętrznych serwisów — czysty, offline experience dla dzieci.
