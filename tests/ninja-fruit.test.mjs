@@ -34,9 +34,13 @@ test('sw.js exists and all cached local assets exist on disk', () => {
 });
 
 test('index.html inline JavaScript compiles without syntax errors', () => {
-    const match = html.match(/<script>([\s\S]*?)<\/script>/);
-    assert.ok(match, 'Missing inline <script> block in index.html');
-    assert.doesNotThrow(() => new Function(match[1]));
+    const openTag = '<script>';
+    const closeTag = '</script>';
+    const lowerHtml = html.toLowerCase();
+    const start = lowerHtml.indexOf(openTag);
+    const end = start >= 0 ? lowerHtml.indexOf(closeTag, start + openTag.length) : -1;
+    assert.ok(start >= 0 && end > start, 'Missing inline <script> block in index.html');
+    assert.doesNotThrow(() => new Function(html.slice(start + openTag.length, end)));
 });
 
 test('all SFX assets referenced in index.html exist on disk', () => {
