@@ -11,121 +11,99 @@ concurrency:
 
 permissions:
   contents: read
-  security-events: read
   issues: write
 
 jobs:
   sync-alerts:
-    name: Sync Dependabot Alerts to Grouped Issues
+    name: Sync Mobile Dependency Alerts to Grouped Issue
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     steps:
-      - name: Sync Open Dependabot Alerts into Issues
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run npm audit on mobile/
+        id: audit
+        working-directory: mobile
+        run: |
+          npm audit --package-lock-only --json > /tmp/npm-audit.json || true
+          ls -lh /tmp/npm-audit.json
+
+      - name: Sync Audit Findings into Grouped Issue
         uses: actions/github-script@v7
         with:
           script: |
+            const fs = require('fs');
             const { owner, repo } = context.repo;
-            let alerts = [];
-            try {
-              alerts = await github.paginate(github.rest.dependabot.listAlertsForRepo, {
-                owner,
-                repo,
-                state: 'open',
-                per_page: 100
-              });
-            } catch (err) {
-              core.warning(`Could not fetch Dependabot alerts: ${err.message}`);
-              return;
-            }
+            const report = JSON.parse(fs.readFileSync('/tmp/npm-audit.json', 'utf8'));
+            const vulns = report.vulnerabilities || {};
+            const meta = report.metadata?.vulnerabilities || {};
+            const total = meta.total ?? Object.keys(vulns).length;
 
+            const title = 'Security: Dependabot alerts for mobile/package-lock.json';
             const existingIssues = await github.paginate(github.rest.issues.listForRepo, {
               owner,
               repo,
               state: 'open',
               per_page: 100
             });
+            const existing = existingIssues.find((i) => !i.pull_request && (i.title === title || i.title.startsWith(`${title} (`)));
 
-            const byManifest = new Map();
-            for (const alert of alerts) {
-              const manifest = alert.dependency?.manifest_path || 'unknown';
-              if (!byManifest.has(manifest)) byManifest.set(manifest, []);
-              byManifest.get(manifest).push(alert);
-            }
-
-            const sevOrder = { critical: 0, high: 1, medium: 2, low: 3 };
-
-            for (const [manifest, list] of byManifest.entries()) {
-              const title = `Security: Dependabot alerts for ${manifest}`;
-              const byPkg = new Map();
-              const sevCounts = { critical: 0, high: 0, medium: 0, low: 0 };
-
-              for (const a of list) {
-                const sev = a.security_advisory?.severity || 'low';
-                sevCounts[sev] = (sevCounts[sev] || 0) + 1;
-                const pkg = a.dependency?.package?.name || 'unknown';
-                if (!byPkg.has(pkg)) {
-                  byPkg.set(pkg, { pkg, maxSev: sev, count: 0, fixes: new Set(), ghsas: new Set() });
-                }
-                const entry = byPkg.get(pkg);
-                entry.count += 1;
-                if ((sevOrder[sev] ?? 9) < (sevOrder[entry.maxSev] ?? 9)) entry.maxSev = sev;
-                const fix = a.security_vulnerability?.first_patched_version?.identifier;
-                if (fix) entry.fixes.add(fix);
-                const ghsa = a.security_advisory?.ghsa_id;
-                if (ghsa) entry.ghsas.add(ghsa);
-              }
-
-              const rows = Array.from(byPkg.values())
-                .sort((a, b) => (sevOrder[a.maxSev] ?? 9) - (sevOrder[b.maxSev] ?? 9))
-                .map((e) => {
-                  const fixes = e.fixes.size ? Array.from(e.fixes).sort().join(', ') : '—';
-                  const ghsas = Array.from(e.ghsas).slice(0, 4).join(', ') + (e.ghsas.size > 4 ? ` (+${e.ghsas.size - 4})` : '');
-                  return `| \`${e.pkg}\` | **${e.maxSev}** | ${e.count} | \`${fixes}\` | ${ghsas} |`;
-                })
-                .join('\n');
-
-              const body = [
-                `Zbiorcze podsumowanie otwartych alertów Dependabot dla \`${manifest}\` (${list.length} alertów: ` +
-                `critical: ${sevCounts.critical}, high: ${sevCounts.high}, medium: ${sevCounts.medium}, low: ${sevCounts.low}).`,
-                '',
-                '| Pakiet | Najwyższy poziom | Liczba alertów | Patched version | Przykładowe GHSA |',
-                '|---|---|---:|---|---|',
-                rows,
-                '',
-                `Pełna lista: https://github.com/${owner}/${repo}/security/dependabot`
-              ].join('\n');
-
-              const existing = existingIssues.find((i) => !i.pull_request && i.title === title);
+            if (total === 0) {
               if (existing) {
-                if (existing.body !== body) {
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
-                }
-              } else {
-                await github.rest.issues.create({
+                await github.rest.issues.createComment({
                   owner,
                   repo,
-                  title,
-                  labels: ['bug'],
-                  body
+                  issue_number: existing.number,
+                  body: 'Wszystkie podatności w `mobile/package-lock.json` zostały rozwiązane. Zamykam issue.'
                 });
+                await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
               }
+              core.info('No vulnerabilities found in mobile/package-lock.json.');
+              return;
             }
 
-            // Close resolved tracking issues
-            for (const issue of existingIssues) {
-              if (issue.pull_request) continue;
-              const prefix = 'Security: Dependabot alerts for ';
-              if (issue.title.startsWith(prefix)) {
-                const manifest = issue.title.slice(prefix.length);
-                if (!byManifest.has(manifest)) {
-                  await github.rest.issues.createComment({
-                    owner,
-                    repo,
-                    issue_number: issue.number,
-                    body: `Wszystkie alerty Dependabot dla \`${manifest}\` zostały rozwiązane. Zamykam issue.`
-                  });
-                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
-                }
+            const sevOrder = { critical: 0, high: 1, moderate: 2, medium: 2, low: 3, info: 4 };
+            const rows = Object.values(vulns)
+              .sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9))
+              .map((v) => {
+                const via = Array.isArray(v.via)
+                  ? v.via.map((item) => (typeof item === 'string' ? item : item.source || item.name)).slice(0, 3).join(', ')
+                  : '';
+                const fix = v.fixAvailable && typeof v.fixAvailable === 'object'
+                  ? `${v.fixAvailable.name}@${v.fixAvailable.version}`
+                  : (v.fixAvailable ? 'available' : 'brak / upstream');
+                return `| \`${v.name}\` | **${v.severity}** | \`${v.range || '*'}\` | \`${fix}\` | ${via} |`;
+              })
+              .join('\n');
+
+            const body = [
+              `Zbiorcze podsumowanie podatności z \`npm audit\` dla \`mobile/package-lock.json\` ` +
+              `(critical: ${meta.critical || 0}, high: ${meta.high || 0}, moderate: ${meta.moderate || 0}, low: ${meta.low || 0}).`,
+              '',
+              '| Pakiet | Poziom | Zakres | Fix | Źródło |',
+              '|---|---|---|---|---|',
+              rows,
+              '',
+              `Alerty Dependabot: https://github.com/${owner}/${repo}/security/dependabot`
+            ].join('\n');
+
+            if (existing) {
+              if (existing.body !== body) {
+                await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
               }
+            } else {
+              await github.rest.issues.create({
+                owner,
+                repo,
+                title,
+                labels: ['bug'],
+                body
+              });
             }
