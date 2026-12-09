@@ -1,0 +1,59 @@
+{
+  "enabledPlugins": {
+    "agents-specialized-domains@buildwithclaude": true
+  },
+  "mcpServers": {
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "@anthropic-ai/mcp-server-memory"],
+      "cwd": "/media/seba/Projekty/AI-Agents/games/Claude-Code-Game-Studios"
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_TOKEN": "{GITHUB_TOKEN}"
+      }
+    },
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@anthropic-ai/mcp-server-context7"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-playwright"]
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Edit",
+      "Write",
+      "Bash(npm run *)",
+      "Bash(npm test*)",
+      "Bash(npm lint*)",
+      "Bash(npm format*)",
+      "Bash(dotnet test*)",
+      "Bash(unity)",
+      "Bash(git commit*)",
+      "Bash(git push*)",
+      "Bash(git pull*)",
+      "Bash(npx*)",
+      "Bash(prettier*)",
+      "Bash(eslint*)",
+      "mcp__agentmemory_*"
+    ],
+    "block": [
+      "**/.env*",
+      "package.json",
+      "package-lock.json",
+      "**/node_modules/**",
+      "**/build/**",
+      "**/dist/**",
+      "**/mobile/platforms/**",
+      "**/Unity Library/**",
+      "**/unity/Library/**",
+      "**/*.secrets.*",
+      "**/*.credentials.*"
+    ]
+  }
+}

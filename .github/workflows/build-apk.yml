@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [master]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'unity/**', '.claude/**']
   workflow_dispatch:
 
 concurrency:
@@ -24,10 +24,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -44,7 +44,7 @@ jobs:
 
       - name: Cache Mobile node_modules
         id: cache-node-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: mobile/node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('mobile/package-lock.json') }}
@@ -60,7 +60,7 @@ jobs:
           npx cap sync android
 
       - name: Cache Gradle & Android Build Caches
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -81,6 +81,12 @@ jobs:
         run: |
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            for var in ANDROID_KEYSTORE_PASS ANDROID_KEY_ALIAS ANDROID_KEY_PASS; do
+              if [ -z "${!var}" ]; then
+                echo "::error::Secret $var is required when ANDROID_KEYSTORE_BASE64 is set."
+                exit 1
+              fi
+            done
             echo "Building signed release APK..."
             ./gradlew assembleRelease --no-daemon
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release-keystore.jks
