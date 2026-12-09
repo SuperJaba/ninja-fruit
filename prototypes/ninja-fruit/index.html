@@ -610,6 +610,7 @@
             <div id="livesBadge" class="lives-badge">❤️❤️❤️</div>
             <div class="level-badge">Poziom <span id="level">1</span></div>
             <button id="backToMenuBtn" class="icon-btn hidden" title="Wróć do ekranu głównego" aria-label="Wróć do ekranu głównego">⬅️</button>
+            <button id="fullscreenBtn" class="icon-btn" title="Pełny ekran" aria-label="Przełącz pełny ekran">⛶</button>
             <button id="hudSettingsBtn" class="icon-btn" title="Ustawienia" aria-label="Otwórz ustawienia">⚙️</button>
             <button id="muteBtn" class="icon-btn" title="Dźwięk" aria-label="Przełącz dźwięk">🔊</button>
         </div>
@@ -735,6 +736,11 @@
                 </div>
 
                 <div class="settings-row">
+                    <span class="settings-label">📳 Wibracje (tablet/telefon)</span>
+                    <button id="settingsHapticsBtn" class="diff-btn active">Włączone</button>
+                </div>
+
+                <div class="settings-row">
                     <span class="settings-label">🎮 Tryb gry</span>
                     <div class="diff-group">
                         <button class="diff-btn active" data-mode-setting="normal">Normalny</button>
@@ -765,42 +771,30 @@
         </div>
     </div>
 
+    <script src="game-rules.js"></script>
     <script>
+        const {
+            FRUIT_TYPES,
+            DIFFICULTY_PRESETS,
+            BLADE_STYLES,
+            RECIPES,
+            EDU_CHALLENGES,
+            calculateLevel,
+            calculateMaxBatch,
+            calculateWaveInterval,
+            calculateBombChance,
+            shouldSpawnBoss,
+            evaluateComboBonus,
+            createEmptyRoundStats,
+            applyKitchenProgress
+        } = window.NinjaRules;
+
         const STORAGE_KEY = 'ninjaFruitHighScore';
         const SETTINGS_KEY = 'ninjaFruitSettings';
         const PROFILES_KEY = 'ninjaFruitProfiles';
         const KITCHEN_KEY = 'ninjaFruitKitchen';
 
         const AVATARS = ['🦊', '🐼', '🦁', '🐸'];
-        const BLADE_STYLES = [
-            { id: 'cyan', label: '💎 Cyjan', color: '#00e5ff' },
-            { id: 'fire', label: '🔥 Ogień', color: '#ff6b00' },
-            { id: 'rainbow', label: '🌈 Tęcza', color: 'rainbow' },
-            { id: 'gold', label: '👑 Złoto', color: '#ffd32a' }
-        ];
-        const RECIPES = [
-            {
-                name: 'Koktajl Leśny',
-                unlockBlade: 'fire',
-                reqs: { apple: 5, strawberry: 5 }
-            },
-            {
-                name: 'Tropikalny Mix',
-                unlockBlade: 'rainbow',
-                reqs: { banana: 6, orange: 6 }
-            },
-            {
-                name: 'Arbuzowa Fala',
-                unlockBlade: 'gold',
-                reqs: { watermelon: 6, grape: 8 }
-            }
-        ];
-
-        const DIFFICULTY_PRESETS = {
-            easy: { intervalScale: 1.25, bombScale: 0.65 },
-            normal: { intervalScale: 1.0, bombScale: 1.0 },
-            fast: { intervalScale: 0.78, bombScale: 1.3 }
-        };
 
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
@@ -817,6 +811,8 @@
         const eduGoalSubEl = document.getElementById('eduGoalSub');
         const shieldBadgeEl = document.getElementById('shieldBadge');
         const settingsMusicBtn = document.getElementById('settingsMusicBtn');
+        const settingsHapticsBtn = document.getElementById('settingsHapticsBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
         const slowMoBadgeEl = document.getElementById('slowMoBadge');
         const versusTimerBadgeEl = document.getElementById('versusTimerBadge');
         const roundSummaryGridEl = document.getElementById('roundSummaryGrid');
@@ -858,6 +854,7 @@
         }
         let isMuted = Boolean(savedSettings.isMuted);
         let musicEnabled = savedSettings.musicEnabled !== false;
+        let hapticsEnabled = savedSettings.hapticsEnabled !== false;
         let difficulty = DIFFICULTY_PRESETS[savedSettings.difficulty] ? savedSettings.difficulty : 'normal';
         let gameMode = ['normal', 'kid', 'edu'].includes(savedSettings.gameMode) ? savedSettings.gameMode : 'normal';
         let playersMode = ['solo', 'versus', 'coop'].includes(savedSettings.playersMode) ? savedSettings.playersMode : 'solo';
@@ -1140,8 +1137,47 @@
         }
 
         function saveSettings() {
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify({ isMuted, musicEnabled, difficulty, gameMode, playersMode }));
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({ isMuted, musicEnabled, hapticsEnabled, difficulty, gameMode, playersMode }));
         }
+
+        function triggerHaptic(pattern) {
+            if (!hapticsEnabled || typeof navigator.vibrate !== 'function') return;
+            try {
+                navigator.vibrate(pattern);
+            } catch (err) {}
+        }
+
+        function getFullscreenElement() {
+            return document.fullscreenElement || document.webkitFullscreenElement || null;
+        }
+
+        function updateFullscreenBtn() {
+            const canFullscreen = Boolean(
+                document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen
+            );
+            fullscreenBtn.classList.toggle('hidden', !canFullscreen);
+            fullscreenBtn.textContent = getFullscreenElement() ? '⤢' : '⛶';
+        }
+
+        function toggleFullscreen() {
+            ensureAudio();
+            playUiClick();
+            const el = document.documentElement;
+            try {
+                if (!getFullscreenElement()) {
+                    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                }
+            } catch (err) {}
+        }
+
+        fullscreenBtn.addEventListener('click', toggleFullscreen);
+        document.addEventListener('fullscreenchange', updateFullscreenBtn);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenBtn);
+        updateFullscreenBtn();
 
         function updateLivesUI() {
             if (playersMode === 'versus') {
@@ -1197,6 +1233,8 @@
             settingsSoundBtn.classList.toggle('active', !isMuted);
             settingsMusicBtn.textContent = musicEnabled ? 'Włączona' : 'Wyłączona';
             settingsMusicBtn.classList.toggle('active', musicEnabled);
+            settingsHapticsBtn.textContent = hapticsEnabled ? 'Włączone' : 'Wyłączone';
+            settingsHapticsBtn.classList.toggle('active', hapticsEnabled);
             diffButtons.forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.diff === difficulty);
             });
@@ -1248,14 +1286,15 @@
             syncSettingsUI();
             playUiClick();
         });
+        settingsHapticsBtn.addEventListener('click', () => {
+            ensureAudio();
+            hapticsEnabled = !hapticsEnabled;
+            saveSettings();
+            syncSettingsUI();
+            playUiClick();
+            if (hapticsEnabled) triggerHaptic(25);
+        });
 
-        // Tryb Edukacji — wyzwania kolorystyczne i punktowe dla dzieci
-        const EDU_CHALLENGES = [
-            { label: 'Czerwone (🍎 🍓 🍒)', match: (t) => ['apple', 'strawberry', 'cherry'].includes(t.id), target: 4 },
-            { label: 'Żółte/Pomarańcz. (🍌 🍊 🍍 🥭)', match: (t) => ['banana', 'orange', 'pineapple', 'mango'].includes(t.id), target: 4 },
-            { label: 'Za 100+ pkt! (🍎 🍒 🍓 🥭 🍍 🍉)', match: (t) => t.points >= 100, target: 4 },
-            { label: 'Zielone/Fiolet (🍇 🍉 🍐 🥝)', match: (t) => ['grape', 'watermelon', 'pear', 'kiwi'].includes(t.id), target: 4 }
-        ];
         let eduChallengeIdx = 0;
         let eduProgress = 0;
         let eduGoalTimeout = null;
@@ -1295,22 +1334,6 @@
             eduBadgeEl.classList.remove('hidden');
         }
 
-        // Rodzaje owoców (12 owoców w zakresie 60–150 pkt)
-        const FRUIT_TYPES = [
-            { id: 'apple', name: 'Jabłko', color: '#ff4757', innerColor: '#ffeaa7', emoji: '🍎', points: 100 },
-            { id: 'banana', name: 'Banan', color: '#ffd32a', innerColor: '#fff8d6', emoji: '🍌', points: 80 },
-            { id: 'strawberry', name: 'Truskawka', color: '#ff6b81', innerColor: '#ffcccc', emoji: '🍓', points: 120 },
-            { id: 'grape', name: 'Winogrona', color: '#9b59b6', innerColor: '#e8daef', emoji: '🍇', points: 60 },
-            { id: 'orange', name: 'Pomarańcza', color: '#ffa502', innerColor: '#ffd280', emoji: '🍊', points: 90 },
-            { id: 'watermelon', name: 'Arbuz', color: '#2ed573', innerColor: '#ff4757', emoji: '🍉', points: 150 },
-            { id: 'cherry', name: 'Wiśnie', color: '#e84118', innerColor: '#ffcccc', emoji: '🍒', points: 110 },
-            { id: 'pineapple', name: 'Ananas', color: '#fbc531', innerColor: '#fff3b0', emoji: '🍍', points: 140 },
-            { id: 'peach', name: 'Brzoskwinia', color: '#ff7f50', innerColor: '#ffd8be', emoji: '🍑', points: 85 },
-            { id: 'pear', name: 'Gruszka', color: '#a3cb38', innerColor: '#f5f6fa', emoji: '🍐', points: 70 },
-            { id: 'kiwi', name: 'Kiwi', color: '#7bed9f', innerColor: '#d2f8d2', emoji: '🥝', points: 95 },
-            { id: 'mango', name: 'Mango', color: '#ffa801', innerColor: '#ffe082', emoji: '🥭', points: 130 }
-        ];
-
         // Stan gry (State Machine: START | PLAYING | GAME_OVER)
         let gameState = 'START';
         let isPaused = false;
@@ -1346,14 +1369,6 @@
         let shields = 0;
         let slowMoTimer = 0;
         let roundStats = createEmptyRoundStats();
-
-        function createEmptyRoundStats() {
-            const fruits = {};
-            FRUIT_TYPES.forEach((f) => {
-                fruits[f.id] = 0;
-            });
-            return { fruits, maxCombo: 0, shieldsUsed: 0 };
-        }
 
         let items = [];
         let slices = [];
@@ -1439,7 +1454,7 @@
         function spawnWave() {
             // Stopniowo, łagodniej rosnąca trudność (awans co 1000 pkt)
             const activeScore = playersMode === 'versus' ? Math.max(p1Score, p2Score) : score;
-            const nextLevel = 1 + Math.floor(activeScore / 1000);
+            const nextLevel = calculateLevel(activeScore);
             if (nextLevel > level) {
                 level = nextLevel;
                 playLevelUpSound();
@@ -1449,7 +1464,7 @@
             levelEl.textContent = level;
 
             // Co 5 poziomów pojawia się Mega-Owoc (Boss)
-            if (level % 5 === 0 && lastBossLevel < level) {
+            if (shouldSpawnBoss(level, lastBossLevel)) {
                 lastBossLevel = level;
                 items.push(createTossItem(false, true));
                 playTossSound(false);
@@ -1457,17 +1472,16 @@
                 return;
             }
 
-            const maxBatch = Math.min(4, 1 + Math.floor((level - 1) / 3));
+            const maxBatch = calculateMaxBatch(level);
             const count = 1 + Math.floor(Math.random() * maxBatch);
 
-            // Tryb Malucha i Edukacja nie zawierają bomb; w trybie Normalnym bomby po 5 s rozgrzewki i z przerwą >= 4 s
-            const preset = DIFFICULTY_PRESETS[difficulty];
-            const canSpawnBomb = gameMode === 'normal'
-                && elapsedPlayTime >= 5
-                && (elapsedPlayTime - lastBombTime) >= 4.0;
-            const bombChance = canSpawnBomb
-                ? Math.min(0.18, (0.05 + (level - 1) * 0.012) * preset.bombScale)
-                : 0;
+            const bombChance = calculateBombChance({
+                gameMode,
+                elapsedPlayTime,
+                lastBombTime,
+                level,
+                difficulty
+            });
 
             let tossedBomb = false;
             for (let i = 0; i < count; i++) {
@@ -1617,25 +1631,13 @@
         }
 
         function recordKitchenFruit(fruitId, fx, fy) {
-            const recipe = RECIPES[kitchenState.recipeIndex % RECIPES.length];
-            if (recipe.reqs[fruitId]) {
-                kitchenState.progress[fruitId] = (kitchenState.progress[fruitId] || 0) + 1;
-                const done = Object.entries(recipe.reqs).every(
-                    ([id, target]) => (kitchenState.progress[id] || 0) >= target
-                );
-                if (done) {
-                    if (!kitchenState.unlockedBlades.includes(recipe.unlockBlade)) {
-                        kitchenState.unlockedBlades.push(recipe.unlockBlade);
-                        kitchenState.activeBlade = recipe.unlockBlade;
-                    }
-                    kitchenState.recipeIndex = (kitchenState.recipeIndex + 1) % RECIPES.length;
-                    kitchenState.progress = {};
-                    playRecordSound();
-                    spawnStars(fx, fy, '#ffd32a', 14);
-                    spawnPopup(fx, fy - 70, 0, '#ff9f43', `🍹 ${recipe.name.toUpperCase()}!`);
-                }
-                saveKitchen();
+            const { updated, completedRecipe } = applyKitchenProgress(kitchenState, fruitId);
+            if (completedRecipe) {
+                playRecordSound();
+                spawnStars(fx, fy, '#ffd32a', 14);
+                spawnPopup(fx, fy - 70, 0, '#ff9f43', `🍹 ${completedRecipe.name.toUpperCase()}!`);
             }
+            if (updated) saveKitchen();
         }
 
         function startGame() {
@@ -1822,6 +1824,7 @@
                         awardSlicePoints(item.x, -150);
                         shakeTimer = 0.18;
                         playBombSound();
+                        triggerHaptic([90, 35, 90]);
                         spawnSlash(item.x, item.y, angle, '#ff6600', true);
                         spawnSplash(item.x, item.y, '#ff6600', 20);
                         spawnPopup(item.x, item.y - 10, 0, '#ff4757', '💣 -150!');
@@ -1833,6 +1836,7 @@
                         shieldBadgeEl.classList.toggle('hidden', shields <= 0);
                         shakeTimer = 0.14;
                         playLevelUpSound();
+                        triggerHaptic([35, 25, 35]);
                         spawnSlash(item.x, item.y, angle, '#00cec9', true);
                         spawnStars(item.x, item.y, '#00e5ff', 14);
                         spawnPopup(item.x, item.y - 10, 0, '#00cec9', '🛡️ ODBITO!');
@@ -1844,6 +1848,7 @@
 
                     lives -= 1;
                     updateLivesUI();
+                    triggerHaptic([100, 40, 120]);
                     if (lives > 0) {
                         shakeTimer = 0.22;
                         playBombSound();
@@ -1869,6 +1874,7 @@
                         item.hp -= 1;
                         awardSlicePoints(x, 30);
                         playSliceSound(item.type.points);
+                        triggerHaptic(22);
                         spawnSlash(x, y, angle, '#ffd32a', true);
                         spawnSplash(x, y, item.type.color, 10);
                         spawnStars(x, y, '#ffd32a', 5);
@@ -1883,6 +1889,7 @@
                         roundStats.fruits[item.type.id] = (roundStats.fruits[item.type.id] || 0) + 1;
                         recordKitchenFruit(item.type.id, item.x, item.y);
                         playComboSound(5);
+                        triggerHaptic([45, 30, 80]);
                         spawnSlicedHalves(item, angle);
                         spawnSplash(item.x, item.y, item.type.color, 34);
                         spawnStars(item.x, item.y, '#ffd32a', 18);
@@ -1912,7 +1919,6 @@
                                 showEduGoalCard(3500);
                             }
                             updateEduUI();
-            showEduGoalCard(3800);
                         }
                     }
 
@@ -1948,6 +1954,7 @@
                     }
 
                     playSliceSound(item.type.points);
+                    triggerHaptic(item.type.points >= 120 ? 30 : 16);
                     spawnSlash(item.x, item.y, angle, item.type.color, true);
                     spawnSlicedHalves(item, angle);
                     spawnSplash(item.x, item.y, item.type.color, 24);
@@ -2337,8 +2344,7 @@
                 spawnTimer -= worldDt;
                 if (spawnTimer <= 0) {
                     spawnWave();
-                    const preset = DIFFICULTY_PRESETS[difficulty];
-                    const baseInterval = Math.max(0.68, 1.45 - (level - 1) * 0.055) * preset.intervalScale;
+                    const baseInterval = calculateWaveInterval(level, difficulty);
                     spawnTimer = baseInterval + Math.random() * 0.35;
                 }
 
@@ -2354,8 +2360,8 @@
                 if (comboTimer > 0) {
                     comboTimer -= simDt;
                     if (comboTimer <= 0) {
-                        if (comboCount >= 2) {
-                            const bonus = (comboCount - 1) * 50;
+                        const bonus = evaluateComboBonus(comboCount);
+                        if (bonus > 0) {
                             score += bonus;
                             scoreEl.textContent = score;
                             playComboSound(comboCount);

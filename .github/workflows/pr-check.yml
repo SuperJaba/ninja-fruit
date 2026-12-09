@@ -29,31 +29,4 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
 
       - name: Run Automated Game & Asset Tests
-        run: |
-          node -e "
-            const fs = require('fs');
-            const path = require('path');
-
-            const webDir = 'prototypes/ninja-fruit';
-            const manifest = JSON.parse(fs.readFileSync(path.join(webDir, 'manifest.json'), 'utf8'));
-            if (!manifest.name || !manifest.start_url) throw new Error('Invalid manifest.json');
-
-            const html = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8');
-            const m = html.match(/<script>([\s\S]*?)<\/script>/);
-            if (!m) throw new Error('Missing <script> block in index.html');
-            new Function(m[1]);
-
-            const sfxMatches = [...html.matchAll(/['\"](assets\/sfx\/[^'\"]+)['\"]/g)].map((x) => x[1]);
-            for (const rel of sfxMatches) {
-              const full = path.join(webDir, rel);
-              if (!fs.existsSync(full)) throw new Error('Missing SFX file referenced in index.html: ' + full);
-            }
-
-            const capCfg = JSON.parse(fs.readFileSync('mobile/capacitor.config.json', 'utf8'));
-            const resolvedWebDir = path.resolve('mobile', capCfg.webDir);
-            if (!fs.existsSync(path.join(resolvedWebDir, 'index.html'))) {
-              throw new Error('Capacitor webDir missing index.html: ' + resolvedWebDir);
-            }
-
-            console.log('All tests passed! Verified ' + sfxMatches.length + ' SFX assets.');
-          "
+        run: node --test tests/ninja-fruit.test.mjs
