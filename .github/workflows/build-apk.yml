@@ -42,20 +42,31 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Mobile node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: mobile/node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('mobile/package-lock.json') }}
+
       - name: Install Capacitor & Generate Android Project
         working-directory: mobile
         run: |
-          npm ci
+          if [ "${{ steps.cache-node-modules.outputs.cache-hit }}" != "true" ]; then
+            npm ci
+          fi
           npx cap telemetry off
           npx cap add android
           npx cap sync android
 
-      - name: Cache Gradle Packages
+      - name: Cache Gradle & Android Build Caches
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.android/build-cache
+            mobile/android/.gradle
           key: ${{ runner.os }}-gradle-${{ hashFiles('mobile/package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
