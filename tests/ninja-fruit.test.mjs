@@ -304,3 +304,43 @@ test('QR tournament challenge codec, offline QR matrix, and UI elements work cor
     }
     assert.ok(html.includes('src="qr-code.js"'));
 });
+
+test('bilingual fruit narrator (PL / EN / PL+EN) rules and UI elements work correctly', () => {
+    assert.deepEqual(NinjaRules.VOICE_MODES, ['off', 'pl', 'en', 'both']);
+
+    const apple = NinjaRules.FRUIT_TYPES.find((f) => f.id === 'apple');
+    assert.equal(NinjaRules.getFruitSpeechPayload(apple, 'off'), null);
+
+    const pl = NinjaRules.getFruitSpeechPayload(apple, 'pl');
+    assert.equal(pl.text, 'Jabłko');
+    assert.equal(pl.lang, 'pl-PL');
+    assert.deepEqual(pl.parts, [{ text: 'Jabłko', lang: 'pl-PL' }]);
+
+    const en = NinjaRules.getFruitSpeechPayload(apple, 'en');
+    assert.equal(en.text, 'Apple');
+    assert.equal(en.lang, 'en-US');
+    assert.deepEqual(en.parts, [{ text: 'Apple', lang: 'en-US' }]);
+
+    const both = NinjaRules.getFruitSpeechPayload(apple, 'both');
+    assert.equal(both.parts.length, 2);
+    assert.deepEqual(both.parts[0], { text: 'Jabłko', lang: 'pl-PL' });
+    assert.deepEqual(both.parts[1], { text: 'Apple', lang: 'en-US' });
+    assert.ok(both.subtitle.includes('Jabłko') && both.subtitle.includes('Apple'));
+
+    const mockVoices = [
+        { name: 'Remote EN', lang: 'en-GB', localService: false, default: false },
+        { name: 'Samantha', lang: 'en-US', localService: true, default: false },
+        { name: 'Zosia', lang: 'pl-PL', localService: true, default: false }
+    ];
+    assert.equal(NinjaRules.pickBestSpeechVoice(mockVoices, 'en-US').name, 'Samantha');
+    assert.equal(NinjaRules.pickBestSpeechVoice(mockVoices, 'pl-PL').name, 'Zosia');
+    assert.equal(NinjaRules.pickBestSpeechVoice(mockVoices, 'de-DE'), null);
+
+    for (const id of ['voiceBtn', 'voiceSubtitlePill']) {
+        assert.ok(html.includes(`id="${id}"`), `Missing voice narrator element #${id}`);
+    }
+    assert.ok(html.includes('data-edu-voice="both"'));
+    assert.ok(html.includes('data-fruit-id="apple"'));
+    assert.ok(html.includes('function cycleVoiceMode('));
+    assert.ok(html.includes('function speakEduText('));
+});
