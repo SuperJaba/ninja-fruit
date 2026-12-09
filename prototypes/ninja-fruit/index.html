@@ -1248,6 +1248,7 @@
         const MAX_PARTICLES = 240;
         let lives = MAX_LIVES;
         let lastBossLevel = 0;
+        let lastBombTime = -10;
         let p1Score = 0;
         let p2Score = 0;
         let versusTimer = VERSUS_DURATION;
@@ -1373,16 +1374,23 @@
             const maxBatch = Math.min(4, 1 + Math.floor((level - 1) / 3));
             const count = 1 + Math.floor(Math.random() * maxBatch);
 
-            // Tryb Malucha i Edukacja nie zawierają bomb; w trybie Normalnym bomby po 5 s rozgrzewki
+            // Tryb Malucha i Edukacja nie zawierają bomb; w trybie Normalnym bomby po 5 s rozgrzewki i z przerwą >= 4 s
             const preset = DIFFICULTY_PRESETS[difficulty];
-            const bombChance = (gameMode === 'kid' || gameMode === 'edu' || elapsedPlayTime < 5)
-                ? 0
-                : Math.min(0.28, (0.07 + (level - 1) * 0.022) * preset.bombScale);
+            const canSpawnBomb = gameMode === 'normal'
+                && elapsedPlayTime >= 5
+                && (elapsedPlayTime - lastBombTime) >= 4.0;
+            const bombChance = canSpawnBomb
+                ? Math.min(0.18, (0.05 + (level - 1) * 0.012) * preset.bombScale)
+                : 0;
 
             let tossedBomb = false;
             for (let i = 0; i < count; i++) {
-                const spawnBomb = Math.random() < bombChance;
-                if (spawnBomb) tossedBomb = true;
+                // Maksymalnie 1 bomba na falę
+                const spawnBomb = !tossedBomb && Math.random() < bombChance;
+                if (spawnBomb) {
+                    tossedBomb = true;
+                    lastBombTime = elapsedPlayTime;
+                }
                 items.push(createTossItem(spawnBomb, false));
             }
             playTossSound(tossedBomb);
@@ -1552,6 +1560,7 @@
             versusTimer = VERSUS_DURATION;
             level = 1;
             lastBossLevel = 0;
+            lastBombTime = -10;
             lives = MAX_LIVES;
             elapsedPlayTime = 0;
             spawnTimer = 0.25;
