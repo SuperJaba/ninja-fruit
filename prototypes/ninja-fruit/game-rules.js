@@ -83,6 +83,40 @@
         return Number(trimmed) === expectedAnswer;
     }
 
+    const AVATAR_TO_CODE = { '🦊': 'fox', '🐼': 'panda', '🦁': 'lion', '🐸': 'frog' };
+    const CODE_TO_AVATAR = { fox: '🦊', panda: '🐼', lion: '🦁', frog: '🐸' };
+    const DEFAULT_SHARE_ORIGIN = 'https://superjaba.github.io/ninja-fruit/';
+
+    function buildChallengeUrl(baseUrl, { score, avatar = '🦊', gameMode = 'normal', difficulty = 'normal' }) {
+        const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+        const safeBase = /^https?:\/\//i.test(String(baseUrl || '')) ? String(baseUrl).split('?')[0].split('#')[0] : DEFAULT_SHARE_ORIGIN;
+        const params = new URLSearchParams({
+            ch: String(cleanScore),
+            av: AVATAR_TO_CODE[avatar] || 'fox',
+            m: ['normal', 'kid', 'edu'].includes(gameMode) ? gameMode : 'normal',
+            d: DIFFICULTY_PRESETS[difficulty] ? difficulty : 'normal'
+        });
+        return `${safeBase}?${params.toString()}`;
+    }
+
+    function parseChallengeFromSearch(searchString) {
+        if (!searchString) return null;
+        const params = new URLSearchParams(String(searchString).startsWith('?') ? searchString : `?${searchString}`);
+        const rawScore = params.get('ch');
+        if (!rawScore || !/^\d+$/.test(rawScore)) return null;
+        const targetScore = Number(rawScore);
+        if (!Number.isFinite(targetScore) || targetScore <= 0) return null;
+        const avatar = CODE_TO_AVATAR[params.get('av')] || '🦊';
+        const modeRaw = params.get('m');
+        const diffRaw = params.get('d');
+        return {
+            targetScore,
+            avatar,
+            gameMode: ['normal', 'kid', 'edu'].includes(modeRaw) ? modeRaw : 'normal',
+            difficulty: DIFFICULTY_PRESETS[diffRaw] ? diffRaw : 'normal'
+        };
+    }
+
     function calculateLevel(score) {
         return 1 + Math.floor(Math.max(0, score) / 1000);
     }
@@ -150,6 +184,8 @@
         getEduChallenges,
         createParentGateChallenge,
         verifyParentGateAnswer,
+        buildChallengeUrl,
+        parseChallengeFromSearch,
         calculateLevel,
         calculateMaxBatch,
         calculateWaveInterval,

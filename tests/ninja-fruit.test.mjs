@@ -12,6 +12,7 @@ const MANIFEST_PATH = path.join(WEB_DIR, 'manifest.json');
 const SW_PATH = path.join(WEB_DIR, 'sw.js');
 
 const NinjaRules = require(path.join(WEB_DIR, 'game-rules.js'));
+const NinjaQR = require(path.join(WEB_DIR, 'qr-code.js'));
 const html = fs.readFileSync(HTML_PATH, 'utf8');
 
 test('manifest.json is valid and configured for fullscreen PWA', () => {
@@ -237,4 +238,55 @@ test('parent edu panel rules, English names, and math gate work correctly', () =
         assert.ok(html.includes(`id="${id}"`), `Missing parent panel element #${id}`);
     }
     assert.ok(html.includes('function speakEduFruit('));
+});
+
+test('QR tournament challenge codec, offline QR matrix, and UI elements work correctly', () => {
+    const shareUrl = NinjaRules.buildChallengeUrl('https://dumpster2k.itch.io/ninja-fruit-toddler?foo=1', {
+        score: 1850,
+        avatar: '🐼',
+        gameMode: 'edu',
+        difficulty: 'easy'
+    });
+    assert.ok(shareUrl.startsWith('https://dumpster2k.itch.io/ninja-fruit-toddler?'));
+    const parsed = NinjaRules.parseChallengeFromSearch(shareUrl.split('?')[1]);
+    assert.deepEqual(parsed, {
+        targetScore: 1850,
+        avatar: '🐼',
+        gameMode: 'edu',
+        difficulty: 'easy'
+    });
+
+    assert.equal(NinjaRules.parseChallengeFromSearch('?ch=0'), null);
+    assert.equal(NinjaRules.parseChallengeFromSearch('?ch=abc'), null);
+    assert.equal(NinjaRules.parseChallengeFromSearch(''), null);
+
+    const fallbackUrl = NinjaRules.buildChallengeUrl('capacitor://localhost', { score: 500, avatar: '🦊' });
+    assert.ok(fallbackUrl.startsWith('https://superjaba.github.io/ninja-fruit/?ch=500'));
+
+    const matrix = NinjaQR.encodeQRMatrix(shareUrl);
+    assert.ok(Array.isArray(matrix) && matrix.length >= 21);
+    assert.equal(matrix.length, matrix[0].length);
+    // Top-left 7x7 finder pattern border check
+    for (let i = 0; i < 7; i++) {
+        assert.equal(matrix[0][i], 1);
+        assert.equal(matrix[6][i], 1);
+        assert.equal(matrix[i][0], 1);
+        assert.equal(matrix[i][6], 1);
+    }
+
+    for (const id of [
+        'qrModalScreen',
+        'qrCanvas',
+        'qrCopyBtn',
+        'qrShareBtn',
+        'qrCloseBtn',
+        'startQrBtn',
+        'gameOverQrBtn',
+        'incomingChallengeBanner',
+        'challengeHudBadge',
+        'challengeResultMsg'
+    ]) {
+        assert.ok(html.includes(`id="${id}"`), `Missing QR tournament element #${id}`);
+    }
+    assert.ok(html.includes('src="qr-code.js"'));
 });
