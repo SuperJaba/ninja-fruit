@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = process.cwd();
+const WEB_DIR = path.join(ROOT, 'prototypes', 'ninja-fruit');
+const HTML_PATH = path.join(WEB_DIR, 'index.html');
+const MANIFEST_PATH = path.join(WEB_DIR, 'manifest.json');
+const SW_PATH = path.join(WEB_DIR, 'sw.js');
+
+const NinjaRules = require(path.join(WEB_DIR, 'game-rules.js'));
+const html = fs.readFileSync(HTML_PATH, 'utf8');
+
+test('manifest.json is valid and configured for fullscreen PWA', () => {
+    const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+    assert.equal(manifest.name, 'Ninja Fruit');
+    assert.equal(manifest.display, 'fullscreen');
+    assert.ok(manifest.start_url);
+    assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0);
+});
+
+test('sw.js exists and all cached local assets exist on disk', () => {
+    const sw = fs.readFileSync(SW_PATH, 'utf8');
+    const matches = [...sw.matchAll(/['"](\.\/assets\/[^'"]+|\.\/game-rules\.js|\.\/manifest\.json|\.\/index\.html)['"]/g)];
+    assert.ok(matches.length >= 11, 'Expected Service Worker to cache game assets');
+    for (const [, rel] of matches) {
+        const full = path.join(WEB_DIR, rel);
+        assert.ok(fs.existsSync(full), `Missing asset in sw.js: ${rel}`);
+    }
+});
+
+test('index.html inline JavaScript compiles without syntax errors', () => {
+    const match = html.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(match, 'Missing inline <script> block in index.html');
+    assert.doesNotThrow(() => new Function(match[1]));
+});
+
+test('all SFX assets referenced in index.html exist on disk', () => {
+    const sfxMatches = [...html.matchAll(/['"](assets\/sfx\/[^'"]+)['"]/g)].map((m) => m[1]);
+    assert.ok(sfxMatches.length >= 10, 'Expected at least 10 SFX references');
+    for (const rel of sfxMatches) {
+        const full = path.join(WEB_DIR, rel);
+        assert.ok(fs.existsSync(full), `Missing SFX file: ${rel}`);
+    }
+});
+
+test('game contains all 12 fruits with valid points (60-150)', () => {
+    const expectedIds = [
+        'apple', 'banana', 'strawberry', 'grape', 'orange', 'watermelon',
+        'cherry', 'pineapple', 'peach', 'pear', 'kiwi', 'mango'
+    ];
+    assert.equal(NinjaRules.FRUIT_TYPES.length, 12);
+    for (const id of expectedIds) {
+        const found = NinjaRules.FRUIT_TYPES.find((f) => f.id === id);
+        assert.ok(found, `Missing fruit id: ${id}`);
+        assert.ok(found.points >= 60 && found.points <= 150, `Fruit points out of range: ${found.points}`);
+    }
+});
+
+test('calculateLevel advances every 1000 points', () => {
+    assert.equal(NinjaRules.calculateLevel(0), 1);
+    assert.equal(NinjaRules.calculateLevel(999), 1);
+    assert.equal(NinjaRules.calculateLevel(1000), 2);
+    assert.equal(NinjaRules.calculateLevel(4999), 5);
+    assert.equal(NinjaRules.calculateLevel(5000), 6);
+    assert.equal(NinjaRules.calculateLevel(-50), 1);
+});
+
+test('calculateMaxBatch and calculateWaveInterval scale gently with level', () => {
+    assert.equal(NinjaRules.calculateMaxBatch(1), 1);
+    assert.equal(NinjaRules.calculateMaxBatch(3), 1);
+    assert.equal(NinjaRules.calculateMaxBatch(4), 2);
+    assert.equal(NinjaRules.calculateMaxBatch(10), 4);
+    assert.equal(NinjaRules.calculateMaxBatch(99), 4);
+
+    assert.equal(NinjaRules.calculateWaveInterval(1, 'normal'), 1.45);
+    assert.ok(NinjaRules.calculateWaveInterval(1, 'easy') > NinjaRules.calculateWaveInterval(1, 'normal'));
+    assert.ok(NinjaRules.calculateWaveInterval(1, 'fast') < NinjaRules.calculateWaveInterval(1, 'normal'));
+    assert.equal(NinjaRules.calculateWaveInterval(50, 'normal'), 0.68);
+});
+
+test('calculateBombChance respects mode, warmup, cooldown, and cap', () => {
+    assert.equal(NinjaRules.calculateBombChance({ gameMode: 'kid', elapsedPlayTime: 20, lastBombTime: -10, level: 5 }), 0);
+    assert.equal(NinjaRules.calculateBombChance({ gameMode: 'edu', elapsedPlayTime: 20, lastBombTime: -10, level: 5 }), 0);
+    assert.equal(NinjaRules.calculateBombChance({ gameMode: 'normal', elapsedPlayTime: 4.9, lastBombTime: -10, level: 5 }), 0);
+    assert.equal(NinjaRules.calculateBombChance({ gameMode: 'normal', elapsedPlayTime: 10, lastBombTime: 7, level: 5 }), 0);
+
+    const lvl5 = NinjaRules.calculateBombChance({ gameMode: 'normal', elapsedPlayTime: 12, lastBombTime: 0, level: 5, difficulty: 'normal' });
+    assert.ok(lvl5 > 0.09 && lvl5 < 0.11);
+
+    const capped = NinjaRules.calculateBombChance({ gameMode: 'normal', elapsedPlayTime: 50, lastBombTime: 0, level: 30, difficulty: 'normal' });
+    assert.equal(capped, 0.18);
+});
+
+test('shouldSpawnBoss triggers every 5 levels once per level', () => {
+    assert.equal(NinjaRules.shouldSpawnBoss(1, 0), false);
+    assert.equal(NinjaRules.shouldSpawnBoss(3, 0), false);
+    assert.equal(NinjaRules.shouldSpawnBoss(5, 0), true);
+    assert.equal(NinjaRules.shouldSpawnBoss(5, 5), false);
+    assert.equal(NinjaRules.shouldSpawnBoss(10, 5), true);
+});
+
+test('evaluateComboBonus awards 50 pts per extra fruit starting at x2', () => {
+    assert.equal(NinjaRules.evaluateComboBonus(0), 0);
+    assert.equal(NinjaRules.evaluateComboBonus(1), 0);
+    assert.equal(NinjaRules.evaluateComboBonus(2), 50);
+    assert.equal(NinjaRules.evaluateComboBonus(4), 150);
+});
+
+test('EDU_CHALLENGES match expected fruits and createEmptyRoundStats initializes all 12', () => {
+    const stats = NinjaRules.createEmptyRoundStats();
+    assert.equal(Object.keys(stats.fruits).length, 12);
+    assert.equal(stats.maxCombo, 0);
+    assert.equal(stats.shieldsUsed, 0);
+
+    const redChallenge = NinjaRules.EDU_CHALLENGES[0];
+    const apple = NinjaRules.FRUIT_TYPES.find((f) => f.id === 'apple');
+    const banana = NinjaRules.FRUIT_TYPES.find((f) => f.id === 'banana');
+    assert.equal(redChallenge.match(apple), true);
+    assert.equal(redChallenge.match(banana), false);
+});
+
+test('applyKitchenProgress tracks recipe and unlocks new blade on completion', () => {
+    const state = { unlockedBlades: ['cyan'], activeBlade: 'cyan', recipeIndex: 0, progress: {} };
+    assert.deepEqual(NinjaRules.applyKitchenProgress(state, 'banana'), { updated: false, completedRecipe: null });
+
+    for (let i = 0; i < 5; i++) {
+        NinjaRules.applyKitchenProgress(state, 'apple');
+    }
+    for (let i = 0; i < 4; i++) {
+        const res = NinjaRules.applyKitchenProgress(state, 'strawberry');
+        assert.equal(res.completedRecipe, null);
+    }
+    const finalRes = NinjaRules.applyKitchenProgress(state, 'strawberry');
+    assert.equal(finalRes.completedRecipe.name, 'Koktajl Leśny');
+    assert.ok(state.unlockedBlades.includes('fire'));
+    assert.equal(state.activeBlade, 'fire');
+    assert.equal(state.recipeIndex, 1);
+    assert.deepEqual(state.progress, {});
+});
+
+test('required features, HUD controls, and accessibility buttons are present', () => {
+    const requiredIds = [
+        'fullscreenBtn',
+        'settingsHapticsBtn',
+        'backToMenuBtn',
+        'eduGoalCard',
+        'shieldBadge',
+        'slowMoBadge',
+        'comboBadge',
+        'livesBadge'
+    ];
+    for (const id of requiredIds) {
+        assert.ok(html.includes(`id="${id}"`), `Missing DOM element #${id}`);
+    }
+    assert.ok(html.includes('function triggerHaptic('));
+    assert.ok(html.includes('function toggleFullscreen('));
+    assert.ok(html.includes('function goToMainMenu('));
+    assert.ok(html.includes('function showEduGoalCard('));
+});
+
+test('Capacitor config webDir points to prototypes/ninja-fruit/index.html', () => {
+    const capCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'mobile', 'capacitor.config.json'), 'utf8'));
+    const resolvedWebDir = path.resolve(ROOT, 'mobile', capCfg.webDir);
+    assert.ok(fs.existsSync(path.join(resolvedWebDir, 'index.html')));
+});
+
+test('Unity 6 starter scripts exist', () => {
+    const scriptsDir = path.join(ROOT, 'unity', 'NinjaFruit', 'Assets', '_Project', 'Scripts');
+    for (const rel of [
+        'Core/GameManager.cs',
+        'Core/AudioManager.cs',
+        'Core/FruitDataSO.cs',
+        'Core/KitchenAndProfileManager.cs',
+        'Gameplay/FruitSpawner.cs',
+        'Gameplay/MultiTouchSliceController.cs'
+    ]) {
+        assert.ok(fs.existsSync(path.join(scriptsDir, rel)), `Missing Unity script: ${rel}`);
+    }
+});

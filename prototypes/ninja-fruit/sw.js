@@ -2,6 +2,7 @@ const CACHE_NAME = 'ninja-fruit-v1';
 const ASSETS = [
   './',
   './index.html',
+  './game-rules.js',
   './manifest.json',
   './assets/sfx/chunky_explosion.mp3',
   './assets/sfx/swish_2.wav',

@@ -34,22 +34,7 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
 
       - name: Test Web, PWA & Asset References
-        run: |
-          node -e "
-            const fs = require('fs');
-            const path = require('path');
-            const webDir = 'prototypes/ninja-fruit';
-            JSON.parse(fs.readFileSync(path.join(webDir, 'manifest.json'), 'utf8'));
-            const html = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8');
-            const m = html.match(/<script>([\s\S]*?)<\/script>/);
-            new Function(m[1]);
-            const sfxMatches = [...html.matchAll(/['\"](assets\/sfx\/[^'\"]+)['\"]/g)].map((x) => x[1]);
-            for (const rel of sfxMatches) {
-              const full = path.join(webDir, rel);
-              if (!fs.existsSync(full)) throw new Error('Missing SFX: ' + full);
-            }
-            console.log('Tests OK (' + sfxMatches.length + ' SFX verified)');
-          "
+        run: node --test tests/ninja-fruit.test.mjs
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -57,35 +42,72 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Cache Mobile node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: mobile/node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('mobile/package-lock.json') }}
+
       - name: Install Capacitor & Generate Android Project
         working-directory: mobile
         run: |
-          npm ci
+          if [ "${{ steps.cache-node-modules.outputs.cache-hit }}" != "true" ]; then
+            npm ci
+          fi
           npx cap telemetry off
           npx cap add android
           npx cap sync android
 
-      - name: Cache Gradle Packages
+      - name: Cache Gradle & Android Build Caches
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.android/build-cache
+            mobile/android/.gradle
           key: ${{ runner.os }}-gradle-${{ hashFiles('mobile/package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Build Debug APK
+      - name: Build APK (Signed Release if Keystore configured, else Debug)
         working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Building signed release APK..."
+            ./gradlew assembleRelease --no-daemon
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release-keystore.jks
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+            UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+            "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED" app/build/outputs/apk/app-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks /tmp/release-keystore.jks \
+              --ks-pass "pass:${ANDROID_KEYSTORE_PASS}" \
+              --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+              --key-pass "pass:${ANDROID_KEY_PASS}" \
+              --out ../ninja-fruit-build.apk \
+              app/build/outputs/apk/app-aligned.apk
+            rm -f /tmp/release-keystore.jks
+            echo "APK_TYPE=release" >> "$GITHUB_ENV"
+          else
+            echo "No keystore secrets found — building debug APK..."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../ninja-fruit-build.apk
+            echo "APK_TYPE=debug" >> "$GITHUB_ENV"
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ninja-fruit-debug-apk
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: ninja-fruit-${{ env.APK_TYPE }}-apk
+          path: mobile/ninja-fruit-build.apk
           retention-days: 14
 
       - name: Auto Release APK
@@ -93,12 +115,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_NUMBER: ${{ github.run_number }}
+          APK_TYPE: ${{ env.APK_TYPE }}
         run: |
           TAG="v1.0.${RUN_NUMBER}"
-          APK_NAME="ninja-fruit-${TAG}.apk"
-          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
+          APK_NAME="ninja-fruit-${TAG}-${APK_TYPE}.apk"
+          cp mobile/ninja-fruit-build.apk "${APK_NAME}"
           gh release create "${TAG}" "${APK_NAME}" \
-            --title "Ninja Fruit ${TAG}" \
+            --title "Ninja Fruit ${TAG} (${APK_TYPE})" \
             --generate-notes
 
       - name: Create Issue on Failure
