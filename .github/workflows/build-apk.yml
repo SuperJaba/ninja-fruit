@@ -123,7 +123,7 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
           APK_TYPE: ${{ env.APK_TYPE }}
         run: |
-          TAG="v1.0.${RUN_NUMBER}"
+          TAG="v1.${RUN_NUMBER}"
           APK_NAME="ninja-fruit-${TAG}-${APK_TYPE}.apk"
           cp mobile/ninja-fruit-build.apk "${APK_NAME}"
           gh release create "${TAG}" "${APK_NAME}" \
