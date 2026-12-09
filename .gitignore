@@ -136,6 +136,7 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.itch.io
 *.pem
 *.key
 credentials.json

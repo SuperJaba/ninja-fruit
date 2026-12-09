@@ -181,3 +181,20 @@ test('Unity 6 starter scripts exist', () => {
         assert.ok(fs.existsSync(path.join(scriptsDir, rel)), `Missing Unity script: ${rel}`);
     }
 });
+
+test('itch.io deploy workflow and relative web asset paths are configured', () => {
+    const wfPath = path.join(ROOT, '.github', 'workflows', 'deploy-itch.yml');
+    const docPath = path.join(ROOT, 'prototypes', 'ninja-fruit', 'ITCH_IO.md');
+    assert.ok(fs.existsSync(wfPath), 'Missing .github/workflows/deploy-itch.yml');
+    assert.ok(fs.existsSync(docPath), 'Missing prototypes/ninja-fruit/ITCH_IO.md');
+
+    const wf = fs.readFileSync(wfPath, 'utf8');
+    assert.ok(wf.includes('BUTLER_API_KEY'));
+    assert.ok(wf.includes('ITCH_TARGET'));
+    assert.ok(wf.includes('ninja-fruit-itch-html5.zip'));
+
+    // itch.io serves HTML5 games under a subpath (/html/<id>/), so root-relative /assets/ would 404
+    const html = fs.readFileSync(path.join(WEB_DIR, 'index.html'), 'utf8');
+    assert.ok(!html.includes('src="/assets/'), 'index.html must not use root-relative /assets/ paths');
+    assert.ok(!html.includes('href="/manifest.json'), 'index.html must not use root-relative /manifest.json');
+});
