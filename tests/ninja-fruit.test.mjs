@@ -169,15 +169,29 @@ test('Capacitor config webDir points to prototypes/ninja-fruit/index.html', () =
     assert.ok(fs.existsSync(path.join(resolvedWebDir, 'index.html')));
 });
 
-test('Unity 6 starter scripts exist', () => {
-    const scriptsDir = path.join(ROOT, 'unity', 'NinjaFruit', 'Assets', '_Project', 'Scripts');
+test('Unity 6 starter scripts and project manifest exist', () => {
+    const unityRoot = path.join(ROOT, 'unity', 'NinjaFruit');
+    const pkgManifest = JSON.parse(fs.readFileSync(path.join(unityRoot, 'Packages', 'manifest.json'), 'utf8'));
+    assert.ok(pkgManifest.dependencies['com.unity.inputsystem']);
+    assert.ok(pkgManifest.dependencies['com.unity.render-pipelines.universal']);
+
+    const projectVersion = fs.readFileSync(path.join(unityRoot, 'ProjectSettings', 'ProjectVersion.txt'), 'utf8');
+    assert.ok(projectVersion.includes('m_EditorVersion: 6000.0'));
+
+    const scriptsDir = path.join(unityRoot, 'Assets', '_Project', 'Scripts');
     for (const rel of [
         'Core/GameManager.cs',
         'Core/AudioManager.cs',
         'Core/FruitDataSO.cs',
         'Core/KitchenAndProfileManager.cs',
         'Gameplay/FruitSpawner.cs',
-        'Gameplay/MultiTouchSliceController.cs'
+        'Gameplay/MultiTouchSliceController.cs',
+        'Gameplay/ThrowableItem.cs',
+        'UI/HUDController.cs',
+        'UI/MenuTabsController.cs',
+        'UI/SettingsController.cs',
+        'UI/GameOverSummaryUI.cs',
+        'Editor/NinjaFruitSceneSetup.cs'
     ]) {
         assert.ok(fs.existsSync(path.join(scriptsDir, rel)), `Missing Unity script: ${rel}`);
     }
