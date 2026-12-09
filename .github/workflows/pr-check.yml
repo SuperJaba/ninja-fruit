@@ -2,7 +2,7 @@ name: PR Check & Tests
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, dev]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Run Automated Game & Asset Tests
         run: node --test tests/ninja-fruit.test.mjs
