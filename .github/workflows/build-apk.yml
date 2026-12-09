@@ -5,6 +5,9 @@ on:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -42,3 +45,15 @@ jobs:
         with:
           name: ninja-fruit-debug-apk
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Auto Release APK
+        if: success() && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          APK_NAME="ninja-fruit-${TAG}.apk"
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
+          gh release create "${TAG}" "${APK_NAME}" \
+            --title "Ninja Fruit ${TAG}" \
+            --generate-notes
