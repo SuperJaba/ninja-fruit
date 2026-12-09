@@ -759,6 +759,11 @@
                 </div>
 
                 <div class="settings-row">
+                    <span class="settings-label">👨‍👩‍👧 Panel Rodzica (Edukacja)</span>
+                    <button id="openParentPanelBtn" class="diff-btn">Otwórz 🔒</button>
+                </div>
+
+                <div class="settings-row">
                     <span class="settings-label">💾 Najlepszy wynik (<span id="settingsHighScore">0</span> pkt)</span>
                     <button id="resetRecordBtn" class="danger-btn">Resetuj rekord</button>
                 </div>
@@ -771,6 +776,59 @@
         </div>
     </div>
 
+    <div id="parentPanelScreen" class="overlay hidden">
+        <div class="card">
+            <h1>👨‍👩‍👧 PANEL RODZICA</h1>
+            <p class="subtitle">Ustawienia trybu Edukacja dla dziecka</p>
+
+            <div id="parentGateBox" class="compact-panel">
+                <div class="panel-title">🔒 Weryfikacja dorosłego</div>
+                <p id="parentGatePrompt" class="subtitle" style="margin-bottom: 10px; font-weight: 800; color: #2d3436;">Ile to 6 + 7?</p>
+                <div style="display:flex; gap:8px; justify-content:center; align-items:center; flex-wrap:wrap;">
+                    <input id="parentGateInput" type="number" inputmode="numeric" placeholder="Wpisz wynik"
+                        style="width: 140px; padding: 10px 12px; border-radius: 12px; border: 2px solid #dfe6e9; font-size: 1rem; font-weight: 800; text-align: center;">
+                    <button id="parentGateUnlockBtn" class="play-btn" style="padding: 10px 18px; font-size: 0.95rem;">Odblokuj</button>
+                </div>
+                <div id="parentGateError" class="subtitle hidden" style="color: #d63031; margin-top: 8px; margin-bottom: 0; font-weight: 800;">Spróbuj jeszcze raz!</div>
+            </div>
+
+            <div id="parentConfigBox" class="settings-list hidden">
+                <div class="settings-row">
+                    <span class="settings-label">📚 Kategoria zadań</span>
+                    <div class="diff-group">
+                        <button class="diff-btn active" data-edu-cat="all">🌈 Wszystkie</button>
+                        <button class="diff-btn" data-edu-cat="colors">🎨 Kolory</button>
+                        <button class="diff-btn" data-edu-cat="math">🔢 100+ pkt</button>
+                        <button class="diff-btn" data-edu-cat="english">🇬🇧 Angielski</button>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">🎯 Cel na zadanie</span>
+                    <div class="diff-group">
+                        <button class="diff-btn" data-edu-target="3">3 owoce</button>
+                        <button class="diff-btn active" data-edu-target="4">4 owoce</button>
+                        <button class="diff-btn" data-edu-target="6">6 owoców</button>
+                        <button class="diff-btn" data-edu-target="8">8 owoców</button>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">🗣️ Lektor nazwy owocu</span>
+                    <div class="diff-group">
+                        <button class="diff-btn active" data-edu-voice="off">🔇 Wył.</button>
+                        <button class="diff-btn" data-edu-voice="pl">🇵🇱 PL</button>
+                        <button class="diff-btn" data-edu-voice="en">🇬🇧 EN</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button id="parentPanelCloseBtn" class="play-btn">WRÓĆ</button>
+            </div>
+        </div>
+    </div>
+
     <script src="game-rules.js"></script>
     <script>
         const {
@@ -779,6 +837,9 @@
             BLADE_STYLES,
             RECIPES,
             EDU_CHALLENGES,
+            getEduChallenges,
+            createParentGateChallenge,
+            verifyParentGateAnswer,
             calculateLevel,
             calculateMaxBatch,
             calculateWaveInterval,
@@ -858,6 +919,9 @@
         let difficulty = DIFFICULTY_PRESETS[savedSettings.difficulty] ? savedSettings.difficulty : 'normal';
         let gameMode = ['normal', 'kid', 'edu'].includes(savedSettings.gameMode) ? savedSettings.gameMode : 'normal';
         let playersMode = ['solo', 'versus', 'coop'].includes(savedSettings.playersMode) ? savedSettings.playersMode : 'solo';
+        let eduCategory = ['all', 'colors', 'math', 'english'].includes(savedSettings.eduCategory) ? savedSettings.eduCategory : 'all';
+        let eduTarget = [3, 4, 6, 8].includes(Number(savedSettings.eduTarget)) ? Number(savedSettings.eduTarget) : 4;
+        let eduVoice = ['off', 'pl', 'en'].includes(savedSettings.eduVoice) ? savedSettings.eduVoice : 'off';
         let confirmResetPending = false;
 
         // #2 Lokalne profile avatarów
@@ -1137,7 +1201,10 @@
         }
 
         function saveSettings() {
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify({ isMuted, musicEnabled, hapticsEnabled, difficulty, gameMode, playersMode }));
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                isMuted, musicEnabled, hapticsEnabled, difficulty, gameMode, playersMode,
+                eduCategory, eduTarget, eduVoice
+            }));
         }
 
         function triggerHaptic(pattern) {
@@ -1299,6 +1366,24 @@
         let eduProgress = 0;
         let eduGoalTimeout = null;
 
+        function getActiveEduChallenges() {
+            return getEduChallenges(eduCategory, eduTarget);
+        }
+
+        function speakEduFruit(fruitType) {
+            if (eduVoice === 'off' || isMuted || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+                return;
+            }
+            try {
+                window.speechSynthesis.cancel();
+                const text = eduVoice === 'en' ? fruitType.enName : fruitType.name;
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = eduVoice === 'en' ? 'en-US' : 'pl-PL';
+                utter.rate = 0.95;
+                window.speechSynthesis.speak(utter);
+            } catch (err) {}
+        }
+
         function hideEduGoalCard() {
             if (eduGoalTimeout) {
                 clearTimeout(eduGoalTimeout);
@@ -1309,12 +1394,15 @@
 
         function showEduGoalCard(durationMs = 3500) {
             if (gameMode !== 'edu' || playersMode === 'versus') return;
-            const ch = EDU_CHALLENGES[eduChallengeIdx % EDU_CHALLENGES.length];
+            const activePool = getActiveEduChallenges();
+            const ch = activePool[eduChallengeIdx % activePool.length];
             const matchingEmojis = FRUIT_TYPES.filter(ch.match).map((f) => f.emoji).join(' ');
             const cleanTitle = ch.label.replace(/\s*\([^)]*\)/, '');
             eduGoalNameEl.textContent = cleanTitle;
             eduGoalFruitsEl.textContent = matchingEmojis;
-            eduGoalSubEl.textContent = `Zetnij ${ch.target} owoce za +150 pkt!`;
+            eduGoalSubEl.textContent = ch.category === 'english'
+                ? `Cut ${ch.target} fruits for +150 pts!`
+                : `Zetnij ${ch.target} owoce za +150 pkt!`;
 
             eduGoalCardEl.classList.remove('hidden');
             if (eduGoalTimeout) clearTimeout(eduGoalTimeout);
@@ -1329,7 +1417,8 @@
                 eduBadgeEl.classList.add('hidden');
                 return;
             }
-            const ch = EDU_CHALLENGES[eduChallengeIdx % EDU_CHALLENGES.length];
+            const activePool = getActiveEduChallenges();
+            const ch = activePool[eduChallengeIdx % activePool.length];
             eduBadgeEl.textContent = `🎯 ${ch.label}: ${eduProgress}/${ch.target}`;
             eduBadgeEl.classList.remove('hidden');
         }
@@ -1905,13 +1994,15 @@
 
                     // Sprawdzanie zadania w Trybie Edukacji
                     if (gameMode === 'edu' && playersMode !== 'versus') {
-                        const ch = EDU_CHALLENGES[eduChallengeIdx % EDU_CHALLENGES.length];
+                        speakEduFruit(item.type);
+                        const activePool = getActiveEduChallenges();
+                        const ch = activePool[eduChallengeIdx % activePool.length];
                         if (ch.match(item.type)) {
                             eduProgress += 1;
                             awardSlicePoints(item.x, 40);
                             if (eduProgress >= ch.target) {
                                 awardSlicePoints(item.x, 150);
-                                eduChallengeIdx = (eduChallengeIdx + 1) % EDU_CHALLENGES.length;
+                                eduChallengeIdx = (eduChallengeIdx + 1) % activePool.length;
                                 eduProgress = 0;
                                 playRecordSound();
                                 spawnStars(item.x, item.y, '#00b894', 14);
@@ -2105,9 +2196,111 @@
             updateHighScoreDisplays();
         });
 
+        const parentPanelScreen = document.getElementById('parentPanelScreen');
+        const openParentPanelBtn = document.getElementById('openParentPanelBtn');
+        const parentGateBox = document.getElementById('parentGateBox');
+        const parentConfigBox = document.getElementById('parentConfigBox');
+        const parentGatePromptEl = document.getElementById('parentGatePrompt');
+        const parentGateInput = document.getElementById('parentGateInput');
+        const parentGateUnlockBtn = document.getElementById('parentGateUnlockBtn');
+        const parentGateErrorEl = document.getElementById('parentGateError');
+        const parentPanelCloseBtn = document.getElementById('parentPanelCloseBtn');
+        const eduCatButtons = Array.from(document.querySelectorAll('[data-edu-cat]'));
+        const eduTargetButtons = Array.from(document.querySelectorAll('[data-edu-target]'));
+        const eduVoiceButtons = Array.from(document.querySelectorAll('[data-edu-voice]'));
+        let activeParentGate = createParentGateChallenge();
+
+        function syncParentPanelUI() {
+            eduCatButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.eduCat === eduCategory));
+            eduTargetButtons.forEach((btn) => btn.classList.toggle('active', Number(btn.dataset.eduTarget) === eduTarget));
+            eduVoiceButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.eduVoice === eduVoice));
+        }
+
+        function openParentPanel() {
+            ensureAudio();
+            playUiClick();
+            activeParentGate = createParentGateChallenge();
+            parentGatePromptEl.textContent = activeParentGate.prompt;
+            parentGateInput.value = '';
+            parentGateErrorEl.classList.add('hidden');
+            parentGateBox.classList.remove('hidden');
+            parentConfigBox.classList.add('hidden');
+            syncParentPanelUI();
+            settingsScreen.classList.add('hidden');
+            parentPanelScreen.classList.remove('hidden');
+            setTimeout(() => parentGateInput.focus(), 50);
+        }
+
+        function unlockParentPanel() {
+            ensureAudio();
+            if (verifyParentGateAnswer(activeParentGate.answer, parentGateInput.value)) {
+                playUiClick();
+                parentGateErrorEl.classList.add('hidden');
+                parentGateBox.classList.add('hidden');
+                parentConfigBox.classList.remove('hidden');
+            } else {
+                parentGateErrorEl.classList.remove('hidden');
+                activeParentGate = createParentGateChallenge();
+                parentGatePromptEl.textContent = activeParentGate.prompt;
+                parentGateInput.value = '';
+            }
+        }
+
+        function closeParentPanel() {
+            ensureAudio();
+            playUiClick();
+            parentPanelScreen.classList.add('hidden');
+            settingsScreen.classList.remove('hidden');
+            updateEduUI();
+        }
+
+        openParentPanelBtn.addEventListener('click', openParentPanel);
+        parentGateUnlockBtn.addEventListener('click', unlockParentPanel);
+        parentGateInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') unlockParentPanel();
+        });
+        parentPanelCloseBtn.addEventListener('click', closeParentPanel);
+
+        eduCatButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                ensureAudio();
+                playUiClick();
+                eduCategory = btn.dataset.eduCat;
+                eduChallengeIdx = 0;
+                eduProgress = 0;
+                saveSettings();
+                syncParentPanelUI();
+                updateEduUI();
+            });
+        });
+
+        eduTargetButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                ensureAudio();
+                playUiClick();
+                eduTarget = Number(btn.dataset.eduTarget);
+                eduProgress = 0;
+                saveSettings();
+                syncParentPanelUI();
+                updateEduUI();
+            });
+        });
+
+        eduVoiceButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                ensureAudio();
+                playUiClick();
+                eduVoice = btn.dataset.eduVoice;
+                saveSettings();
+                syncParentPanelUI();
+            });
+        });
+
         window.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            if (!settingsScreen.classList.contains('hidden')) {
+            if (!parentPanelScreen.classList.contains('hidden')) {
+                closeParentPanel();
+            } else if (!settingsScreen.classList.contains('hidden')) {
                 closeSettings();
             } else if (gameState === 'PLAYING' || gameState === 'GAME_OVER') {
                 goToMainMenu();
