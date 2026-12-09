@@ -601,6 +601,7 @@
             <div class="score-main"><span id="hudAvatar">🦊</span> <span id="score">0</span></div>
             <div class="score-best">Rekord: <span id="highScore">0</span></div>
             <div id="eduBadge" class="combo-pill hidden" style="background: linear-gradient(135deg, #00b894, #0984e3);">🎯 Cel: 0/4</div>
+            <div id="challengeHudBadge" class="combo-pill hidden" style="background: linear-gradient(135deg, #6c5ce7, #a29bfe);">🏆 Cel: 0 pkt</div>
             <div id="comboBadge" class="combo-pill hidden">🔥 COMBO x2</div>
             <div id="shieldBadge" class="shield-pill hidden">🛡️ TARCZA</div>
             <div id="slowMoBadge" class="slowmo-pill hidden">⏱️ SLOW-MO</div>
@@ -626,6 +627,11 @@
     <div id="startScreen" class="overlay">
         <div class="card">
             <h1>🍎 NINJA FRUIT ⚔️</h1>
+
+            <div id="incomingChallengeBanner" class="bomb-warning hidden" style="background: linear-gradient(135deg, #f3e8ff, #e8f5ff); border-color: #a29bfe; color: #4834d4; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span id="incomingChallengeText">🏆 Wyzwanie: Pobij 0 pkt!</span>
+                <button id="clearChallengeBtn" class="diff-btn" style="padding: 4px 8px; font-size: 0.78rem;" title="Usuń wyzwanie">✕</button>
+            </div>
 
             <div class="menu-tabs">
                 <button class="tab-btn active" data-tab="play">🎮 Graj</button>
@@ -698,6 +704,7 @@
             <div class="btn-row">
                 <button id="startBtn" class="play-btn">ZAGRAJ!</button>
                 <button id="startSettingsBtn" class="secondary-btn">⚙️ Ustawienia</button>
+                <button id="startQrBtn" class="secondary-btn hidden">📱 Wyzwanie QR</button>
             </div>
         </div>
     </div>
@@ -707,6 +714,7 @@
             <h1 id="gameOverTitle">💥 BUM! 💥</h1>
             <p id="gameOverSubtitle" class="subtitle">Twój wynik: <strong id="finalScore" style="color:#d63031;">0</strong> pkt</p>
             <div id="highScoreMsg" class="new-record hidden">🎉 NOWY REKORD! 🎉</div>
+            <div id="challengeResultMsg" class="new-record hidden" style="background: #f3e8ff; color: #4834d4; border-color: #a29bfe;"></div>
             <div class="round-summary">
                 <div id="roundSummaryGrid" class="summary-grid"></div>
                 <div id="roundSummaryMeta" class="summary-meta"></div>
@@ -714,6 +722,7 @@
             <div class="best-banner">🏆 Najlepszy wynik: <span id="gameOverHighScore">0</span> pkt</div>
             <div class="btn-row">
                 <button id="restartBtn" class="play-btn">ZAGRAJ PONOWNIE</button>
+                <button id="gameOverQrBtn" class="secondary-btn hidden">📱 Rzuć wyzwanie QR</button>
                 <button id="gameOverMenuBtn" class="secondary-btn">🏠 Menu główne</button>
             </div>
         </div>
@@ -829,6 +838,22 @@
         </div>
     </div>
 
+    <div id="qrModalScreen" class="overlay hidden">
+        <div class="card">
+            <h1>📱 DOMOWY TURNIEJ QR</h1>
+            <p id="qrSummaryText" class="subtitle">Zeskanuj telefonem i spróbuj pobić wynik!</p>
+            <div style="display:flex; justify-content:center; margin: 12px 0;">
+                <canvas id="qrCanvas" style="border-radius:14px; border:4px solid #fff; box-shadow:0 8px 20px rgba(0,0,0,0.15); max-width:230px; height:auto; background:#fff;"></canvas>
+            </div>
+            <div class="btn-row">
+                <button id="qrCopyBtn" class="secondary-btn">📋 Kopiuj link</button>
+                <button id="qrShareBtn" class="secondary-btn hidden">📤 Udostępnij</button>
+                <button id="qrCloseBtn" class="play-btn">WRÓĆ</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="qr-code.js"></script>
     <script src="game-rules.js"></script>
     <script>
         const {
@@ -840,6 +865,8 @@
             getEduChallenges,
             createParentGateChallenge,
             verifyParentGateAnswer,
+            buildChallengeUrl,
+            parseChallengeFromSearch,
             calculateLevel,
             calculateMaxBatch,
             calculateWaveInterval,
@@ -849,6 +876,7 @@
             createEmptyRoundStats,
             applyKitchenProgress
         } = window.NinjaRules;
+        const { renderQRToCanvas } = window.NinjaQR;
 
         const STORAGE_KEY = 'ninjaFruitHighScore';
         const SETTINGS_KEY = 'ninjaFruitSettings';
@@ -1478,6 +1506,9 @@
             startHighScoreEl.textContent = highScore;
             gameOverHighScoreEl.textContent = highScore;
             settingsHighScoreEl.textContent = highScore;
+            if (typeof updateChallengeBannerAndButtons === 'function') {
+                updateChallengeBannerAndButtons();
+            }
         }
 
         function resizeCanvas() {
@@ -1773,6 +1804,7 @@
             updateScoreHUD();
             levelEl.textContent = '1';
             updateHighScoreDisplays();
+            updateChallengeHUD();
 
             startScreen.classList.add('hidden');
             gameOverScreen.classList.add('hidden');
@@ -1868,6 +1900,22 @@
 
             updateHighScoreDisplays();
             highScoreMsgEl.classList.toggle('hidden', !isNewRecord);
+            if (incomingChallenge && playersMode !== 'versus') {
+                challengeResultMsgEl.classList.remove('hidden');
+                if (score > incomingChallenge.targetScore) {
+                    challengeResultMsgEl.textContent = `🎉 POBIŁEŚ WYZWANIE ${incomingChallenge.avatar} (${incomingChallenge.targetScore} pkt)!`;
+                    challengeResultMsgEl.style.background = '#e6fff2';
+                    challengeResultMsgEl.style.color = '#00875a';
+                } else {
+                    const diff = incomingChallenge.targetScore - score + 1;
+                    challengeResultMsgEl.textContent = `💪 Brakło ${diff} pkt do rekordu ${incomingChallenge.avatar} (${incomingChallenge.targetScore} pkt)!`;
+                    challengeResultMsgEl.style.background = '#f3e8ff';
+                    challengeResultMsgEl.style.color = '#4834d4';
+                }
+            } else {
+                challengeResultMsgEl.classList.add('hidden');
+            }
+            gameOverQrBtn.classList.toggle('hidden', playersMode === 'versus' || score <= 0);
             roundSummaryGridEl.innerHTML = FRUIT_TYPES
                 .map((f) => `<div class="summary-chip">${f.emoji} × ${roundStats.fruits[f.id] || 0}</div>`)
                 .join('');
@@ -1891,6 +1939,7 @@
                 score = Math.max(0, score + amount);
             }
             updateScoreHUD();
+            updateChallengeHUD();
         }
 
         function handleSliceAt(x, y, sliceAngle = null) {
@@ -2296,9 +2345,126 @@
             });
         });
 
+        const qrModalScreen = document.getElementById('qrModalScreen');
+        const qrCanvas = document.getElementById('qrCanvas');
+        const qrSummaryTextEl = document.getElementById('qrSummaryText');
+        const qrCopyBtn = document.getElementById('qrCopyBtn');
+        const qrShareBtn = document.getElementById('qrShareBtn');
+        const qrCloseBtn = document.getElementById('qrCloseBtn');
+        const startQrBtn = document.getElementById('startQrBtn');
+        const gameOverQrBtn = document.getElementById('gameOverQrBtn');
+        const incomingChallengeBanner = document.getElementById('incomingChallengeBanner');
+        const incomingChallengeTextEl = document.getElementById('incomingChallengeText');
+        const clearChallengeBtn = document.getElementById('clearChallengeBtn');
+        const challengeHudBadge = document.getElementById('challengeHudBadge');
+        const challengeResultMsgEl = document.getElementById('challengeResultMsg');
+
+        let incomingChallenge = parseChallengeFromSearch(window.location.search);
+        let activeQrShareUrl = '';
+        let qrReturnScreen = null;
+
+        if (incomingChallenge) {
+            gameMode = incomingChallenge.gameMode;
+            difficulty = incomingChallenge.difficulty;
+        }
+
+        function updateChallengeBannerAndButtons() {
+            if (incomingChallenge) {
+                incomingChallengeBanner.classList.remove('hidden');
+                incomingChallengeBanner.style.display = 'flex';
+                incomingChallengeTextEl.textContent = `🏆 Wyzwanie od ${incomingChallenge.avatar}: Pobij ${incomingChallenge.targetScore} pkt!`;
+            } else {
+                incomingChallengeBanner.classList.add('hidden');
+                incomingChallengeBanner.style.display = 'none';
+            }
+            startQrBtn.classList.toggle('hidden', highScore <= 0);
+        }
+
+        function updateChallengeHUD() {
+            if (!incomingChallenge || gameState !== 'PLAYING' || playersMode === 'versus') {
+                challengeHudBadge.classList.add('hidden');
+                return;
+            }
+            challengeHudBadge.classList.remove('hidden');
+            if (score > incomingChallenge.targetScore) {
+                challengeHudBadge.textContent = `🎉 POBITO! ${incomingChallenge.targetScore} pkt`;
+                challengeHudBadge.style.background = 'linear-gradient(135deg, #00b894, #00cec9)';
+            } else {
+                challengeHudBadge.textContent = `🏆 Cel ${incomingChallenge.avatar}: ${incomingChallenge.targetScore} pkt`;
+                challengeHudBadge.style.background = 'linear-gradient(135deg, #6c5ce7, #a29bfe)';
+            }
+        }
+
+        function openQrChallengeModal(targetScore, returnScreenEl) {
+            ensureAudio();
+            playUiClick();
+            qrReturnScreen = returnScreenEl;
+            const shareBase = window.location.protocol.startsWith('http')
+                ? `${window.location.origin}${window.location.pathname}`
+                : 'https://superjaba.github.io/ninja-fruit/';
+            activeQrShareUrl = buildChallengeUrl(shareBase, {
+                score: targetScore,
+                avatar: profilesState.active,
+                gameMode,
+                difficulty
+            });
+            qrSummaryTextEl.textContent = `${profilesState.active} Twój wynik: ${targetScore} pkt — zeskanuj telefonem!`;
+            renderQRToCanvas(qrCanvas, activeQrShareUrl, { scale: 6, margin: 3 });
+            qrCopyBtn.textContent = '📋 Kopiuj link';
+            qrShareBtn.classList.toggle('hidden', typeof navigator.share !== 'function');
+            if (qrReturnScreen) qrReturnScreen.classList.add('hidden');
+            qrModalScreen.classList.remove('hidden');
+        }
+
+        function closeQrChallengeModal() {
+            ensureAudio();
+            playUiClick();
+            qrModalScreen.classList.add('hidden');
+            if (qrReturnScreen) qrReturnScreen.classList.remove('hidden');
+        }
+
+        startQrBtn.addEventListener('click', () => openQrChallengeModal(highScore, startScreen));
+        gameOverQrBtn.addEventListener('click', () => openQrChallengeModal(score, gameOverScreen));
+        qrCloseBtn.addEventListener('click', closeQrChallengeModal);
+        clearChallengeBtn.addEventListener('click', () => {
+            ensureAudio();
+            playUiClick();
+            incomingChallenge = null;
+            updateChallengeBannerAndButtons();
+            if (window.history && window.history.replaceState && window.location.search) {
+                window.history.replaceState({}, '', window.location.pathname);
+            }
+        });
+        qrCopyBtn.addEventListener('click', async () => {
+            ensureAudio();
+            playUiClick();
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(activeQrShareUrl);
+                    qrCopyBtn.textContent = '✅ Skopiowano!';
+                    return;
+                }
+            } catch (err) {}
+            qrCopyBtn.textContent = '🔗 Link w URL';
+        });
+        qrShareBtn.addEventListener('click', async () => {
+            if (typeof navigator.share !== 'function') return;
+            try {
+                await navigator.share({
+                    title: 'Ninja Fruit — Wyzwanie!',
+                    text: `Pobij mój wynik ${profilesState.active} w Ninja Fruit!`,
+                    url: activeQrShareUrl
+                });
+            } catch (err) {}
+        });
+
+        updateChallengeBannerAndButtons();
+
         window.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-            if (!parentPanelScreen.classList.contains('hidden')) {
+            if (!qrModalScreen.classList.contains('hidden')) {
+                closeQrChallengeModal();
+            } else if (!parentPanelScreen.classList.contains('hidden')) {
                 closeParentPanel();
             } else if (!settingsScreen.classList.contains('hidden')) {
                 closeSettings();

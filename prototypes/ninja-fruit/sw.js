@@ -3,6 +3,7 @@ const ASSETS = [
   './',
   './index.html',
   './game-rules.js',
+  './qr-code.js',
   './manifest.json',
   './assets/sfx/chunky_explosion.mp3',
   './assets/sfx/swish_2.wav',
