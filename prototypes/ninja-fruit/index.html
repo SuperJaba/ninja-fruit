@@ -2865,7 +2865,7 @@
                 ctx.restore();
             }
 
-            // Smugi ostrzy (obsługa wielu palców jednocześnie dla Co-op i 1v1)
+            // Smugi ostrzy (zakrzywiona wstęga katany z poświatą i iskrą czubka; multi-touch)
             function drawTrailPoints(trail) {
                 for (let i = trail.length - 1; i >= 0; i--) {
                     trail[i].life -= dt * 6.5;
@@ -2874,31 +2874,62 @@
                     }
                 }
                 if (trail.length < 2) return;
+
+                ctx.save();
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
                 for (let i = 1; i < trail.length; i++) {
+                    const pPrev = i >= 2 ? trail[i - 2] : trail[i - 1];
                     const p0 = trail[i - 1];
                     const p1 = trail[i];
-                    const t = i / trail.length;
+                    const t = i / (trail.length - 1);
+                    const taper = Math.pow(t, 0.75);
                     const alpha = Math.min(p0.life, p1.life);
+                    const color = p1.color || '#00e5ff';
 
-                    ctx.save();
-                    ctx.globalAlpha = alpha * 0.65;
-                    ctx.strokeStyle = p1.color || '#00e5ff';
-                    ctx.lineWidth = Math.max(2, 16 * t * alpha);
-                    ctx.lineCap = 'round';
+                    const startX = i === 1 ? p0.x : (pPrev.x + p0.x) * 0.5;
+                    const startY = i === 1 ? p0.y : (pPrev.y + p0.y) * 0.5;
+                    const endX = i === trail.length - 1 ? p1.x : (p0.x + p1.x) * 0.5;
+                    const endY = i === trail.length - 1 ? p1.y : (p0.y + p1.y) * 0.5;
+
+                    // Zewnętrzna poświata ostrza
+                    ctx.globalAlpha = alpha * 0.52;
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur = 14 * taper;
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = Math.max(2, 20 * taper * alpha);
                     ctx.beginPath();
-                    ctx.moveTo(p0.x, p0.y);
-                    ctx.lineTo(p1.x, p1.y);
+                    ctx.moveTo(startX, startY);
+                    ctx.quadraticCurveTo(p0.x, p0.y, endX, endY);
                     ctx.stroke();
 
-                    ctx.globalAlpha = alpha;
+                    // Ostry biały rdzeń katany
+                    ctx.shadowBlur = 0;
+                    ctx.globalAlpha = alpha * 0.95;
                     ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = Math.max(1, 7 * t * alpha);
+                    ctx.lineWidth = Math.max(1, 7.5 * taper * alpha);
                     ctx.beginPath();
-                    ctx.moveTo(p0.x, p0.y);
-                    ctx.lineTo(p1.x, p1.y);
+                    ctx.moveTo(startX, startY);
+                    ctx.quadraticCurveTo(p0.x, p0.y, endX, endY);
                     ctx.stroke();
-                    ctx.restore();
                 }
+
+                // Błysk na czubku ostrza przy szybkim ruchu
+                const tip = trail[trail.length - 1];
+                const prevTip = trail[trail.length - 2];
+                const speedSq = (tip.x - prevTip.x) ** 2 + (tip.y - prevTip.y) ** 2;
+                if (tip.life > 0.65 && speedSq > 16) {
+                    const glintRadius = 5.5 * tip.life;
+                    ctx.globalAlpha = tip.life * 0.9;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowColor = tip.color || '#00e5ff';
+                    ctx.shadowBlur = 16;
+                    ctx.beginPath();
+                    ctx.arc(tip.x, tip.y, glintRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
             }
 
             activePointers.forEach((ptr) => drawTrailPoints(ptr.trail));
