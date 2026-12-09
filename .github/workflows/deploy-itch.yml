@@ -1,0 +1,69 @@
+name: Deploy Web Game to itch.io
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'prototypes/ninja-fruit/**'
+      - '.github/workflows/deploy-itch.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: itch-io-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-itch:
+    name: Package & Push HTML5 to itch.io
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Test Web, PWA & Asset References
+        run: node --test tests/ninja-fruit.test.mjs
+
+      - name: Package HTML5 Bundle for itch.io
+        run: |
+          mkdir -p dist
+          (
+            cd prototypes/ninja-fruit
+            zip -r ../../dist/ninja-fruit-itch-html5.zip . \
+              -x '*.md' '.DS_Store' '*/.DS_Store'
+          )
+          ls -lh dist/ninja-fruit-itch-html5.zip
+
+      - name: Upload itch.io HTML5 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ninja-fruit-itch-html5
+          path: dist/ninja-fruit-itch-html5.zip
+          retention-days: 14
+
+      - name: Push to itch.io via Butler
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ secrets.ITCH_TARGET }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then
+            echo "BUTLER_API_KEY or ITCH_TARGET secret not set — skipping itch.io push (HTML5 zip artifact is still available)."
+            exit 0
+          fi
+
+          curl -fsSL -o butler.zip "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+          unzip -q butler.zip -d /tmp/butler-bin
+          chmod +x /tmp/butler-bin/butler
+          /tmp/butler-bin/butler -V
+
+          /tmp/butler-bin/butler push dist/ninja-fruit-itch-html5.zip "${ITCH_TARGET}:html5" \
+            --userversion "1.0.${{ github.run_number }}"
