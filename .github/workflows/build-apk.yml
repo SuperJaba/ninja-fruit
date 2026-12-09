@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      issues: write
 
     steps:
       - name: Checkout repository
@@ -47,7 +48,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
 
       - name: Install Capacitor & Generate Android Project
         working-directory: mobile
@@ -82,3 +82,20 @@ jobs:
           gh release create "${TAG}" "${APK_NAME}" \
             --title "Ninja Fruit ${TAG}" \
             --generate-notes
+
+      - name: Create Issue on Failure
+        if: failure() && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          gh issue create \
+            --title "CI Build APK failed on master (${COMMIT_SHA:0:7})" \
+            --label "bug,ci-failure,android" \
+            --body "Build Android APK na gałęzi \`master\` zakończył się błędem.
+
+          - **Commit:** \`${COMMIT_SHA}\`
+          - **Autor:** @${ACTOR}
+          - **Logi runu:** ${RUN_URL}"
