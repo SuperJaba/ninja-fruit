@@ -1,0 +1,68 @@
+name: Auto PR from dev to master
+
+on:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  test-and-open-pr:
+    name: Verify dev & Open PR to master
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Run Automated Game & Asset Tests
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const webDir = 'prototypes/ninja-fruit';
+            const manifest = JSON.parse(fs.readFileSync(path.join(webDir, 'manifest.json'), 'utf8'));
+            if (!manifest.name || !manifest.start_url) throw new Error('Invalid manifest.json');
+            const html = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8');
+            const m = html.match(/<script>([\s\S]*?)<\/script>/);
+            if (!m) throw new Error('Missing <script> block in index.html');
+            new Function(m[1]);
+            const sfxMatches = [...html.matchAll(/['\"](assets\/sfx\/[^'\"]+)['\"]/g)].map((x) => x[1]);
+            for (const rel of sfxMatches) {
+              const full = path.join(webDir, rel);
+              if (!fs.existsSync(full)) throw new Error('Missing SFX: ' + full);
+            }
+            console.log('dev build verified (' + sfxMatches.length + ' SFX)');
+          "
+
+      - name: Open PR to master if none exists
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          EXISTING=$(gh pr list --base master --head dev --state open --json number --jq 'length')
+          if [ "${EXISTING}" = "0" ]; then
+            gh pr create \
+              --base master \
+              --head dev \
+              --title "release: sync dev into master (${COMMIT_SHA:0:7})" \
+              --label "enhancement" \
+              --body "Automatyczny Pull Request utworzony po przejściu testów na gałęzi \`dev\` (\`${COMMIT_SHA}\`)."
+          else
+            echo "Open PR from dev to master already exists."
+          fi

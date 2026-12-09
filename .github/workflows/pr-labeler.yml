@@ -1,0 +1,41 @@
+name: PR Auto Labeler
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [master, dev]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    name: Auto Label PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Label PR by Changed Paths
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          FILES=$(gh pr diff "${PR_NUMBER}" --name-only)
+          LABELS=()
+          if echo "$FILES" | grep -qE '^(mobile/|unity/|\.github/workflows/build-apk\.yml)'; then
+            LABELS+=("android")
+          fi
+          if echo "$FILES" | grep -qE '^(prototypes/|unity/NinjaFruit/Assets/_Project/Scripts/)'; then
+            LABELS+=("enhancement")
+          fi
+          if echo "$FILES" | grep -qE '\.md$'; then
+            LABELS+=("documentation")
+          fi
+          if [ ${#LABELS[@]} -gt 0 ]; then
+            JOINED=$(IFS=,; echo "${LABELS[*]}")
+            gh pr edit "${PR_NUMBER}" --add-label "${JOINED}"
+          fi
