@@ -1,0 +1,9 @@
+{
+  "appId": "com.superjaba.ninjafruit",
+  "appName": "Ninja Fruit",
+  "webDir": "../prototypes/ninja-fruit",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#54a0ff"
+  }
+}
