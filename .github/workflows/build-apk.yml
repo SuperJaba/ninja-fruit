@@ -44,7 +44,7 @@ jobs:
 
       - name: Cache Mobile node_modules
         id: cache-node-modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: mobile/node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('mobile/package-lock.json') }}
@@ -60,7 +60,7 @@ jobs:
           npx cap sync android
 
       - name: Cache Gradle & Android Build Caches
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
